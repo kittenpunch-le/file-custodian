@@ -17,10 +17,14 @@
          informational version shown in file properties. -->
     <InformationalVersion>1.0.0a</InformationalVersion>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>app.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="WPF-UI" Version="4.3.0" />
+    <!-- The SDK doesn't auto-embed .ico files; the window Icon="app.ico"
+         attribute resolves from assembly resources, so include it here. -->
+    <Resource Include="app.ico" />
   </ItemGroup>
 
 </Project>
