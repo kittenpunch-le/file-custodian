@@ -4,6 +4,8 @@ A modern Windows (Fluent/WinUI-style) app built with WPF + WPF-UI (.NET 10) that
 the items in your Downloads folder and any extra folders you add, identifies each file by
 type, and lets you delete files **only** after you explicitly confirm.
 
+Coded using Qwen4-35B-A3B on local hardware. Available under Apache 2.0.
+
 ## Features
 - **Lists items** (files and folders) from your Downloads folder on startup.
 - **Identifies each item**: type category (Image, Video, Audio, Document, Spreadsheet,
