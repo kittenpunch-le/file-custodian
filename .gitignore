@@ -10,3 +10,6 @@ obj/
 # OS junk
 Thumbs.db
 Desktop.ini
+
+# WPF build temp project (appears when builds overlap)
+*_wpftmp.csproj
