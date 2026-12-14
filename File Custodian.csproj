@@ -12,8 +12,8 @@
     <AssemblyName>FileCustodian</AssemblyName>
     <Product>File Custodian</Product>
     <AssemblyTitle>File Custodian</AssemblyTitle>
-    <Version>1.1.0</Version>
-    <InformationalVersion>1.1.0</InformationalVersion>
+    <Version>1.1.1</Version>
+    <InformationalVersion>1.1.1</InformationalVersion>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>app.ico</ApplicationIcon>
   </PropertyGroup>
