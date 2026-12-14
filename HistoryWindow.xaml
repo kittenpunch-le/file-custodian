@@ -1,0 +1,99 @@
+<ui:FluentWindow x:Class="FileCustodian.HistoryWindow"
+        Icon="app.ico"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+        xmlns:local="clr-namespace:FileCustodian"
+        Title="Storage history"
+        Width="1080" Height="680"
+        MinWidth="820" MinHeight="500"
+        WindowStartupLocation="CenterOwner">
+
+    <Window.Resources>
+        <local:ResourceBrushConverter x:Key="BrushFromKey"/>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <ui:TitleBar Grid.Row="0" Title="Storage history"/>
+
+        <!-- Toolbar: which two scans to compare + recovered total -->
+        <ui:Card Grid.Row="1" Margin="12,4,12,8" Padding="12,10">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <TextBlock Grid.Column="0" VerticalAlignment="Center" Margin="0,0,8,0" FontSize="12"
+                           Foreground="{DynamicResource FtTextSecondary}" Text="Current:"/>
+                <ComboBox x:Name="CurrentScanBox" Grid.Column="1" Width="230" Margin="0,0,12,0"
+                          SelectionChanged="CompareBox_SelectionChanged"/>
+                <TextBlock Grid.Column="2" VerticalAlignment="Center" Margin="0,0,8,0" FontSize="12"
+                           Foreground="{DynamicResource FtTextSecondary}" Text="compared with:"/>
+                <ComboBox x:Name="BaseScanBox" Grid.Column="2" Width="230" HorizontalAlignment="Left" Margin="0,0,0,0"
+                          SelectionChanged="CompareBox_SelectionChanged"/>
+
+                <TextBlock x:Name="RecoveredText" Grid.Column="3" VerticalAlignment="Center"
+                           FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap" MaxWidth="260"
+                           Foreground="{DynamicResource FtTextPrimary}" Text=""/>
+            </Grid>
+        </ui:Card>
+
+        <!-- Summary strip -->
+        <ui:Card Grid.Row="2" Margin="12,0,12,8" Padding="12,8">
+            <TextBlock x:Name="SummaryText" FontSize="13" TextWrapping="Wrap"
+                       Foreground="{DynamicResource FtTextPrimary}"
+                       Text="Run a smart scan to start building history — snapshots are saved automatically after every scan."/>
+        </ui:Card>
+
+        <!-- Growth table -->
+        <DataGrid x:Name="HistoryGrid" Grid.Row="3" Margin="12,0"
+                  AutoGenerateColumns="False" IsReadOnly="True"
+                  CanUserAddRows="False" CanUserDeleteRows="False"
+                  HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                  SelectionMode="Extended" SelectionUnit="FullRow"
+                  RowStyle="{StaticResource FtDataRowStyle}"
+                  RowBackground="Transparent" AlternatingRowBackground="Transparent"
+                  Background="Transparent" Foreground="{DynamicResource FtTextPrimary}"
+                  MouseDoubleClick="HistoryGrid_MouseDoubleClick">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Folder / unit" Binding="{Binding Name}" Width="180" SortMemberPath="Name"/>
+                <DataGridTextColumn Header="Path" Binding="{Binding Path}" Width="*" SortMemberPath="Path"/>
+                <DataGridTextColumn Header="Type" Binding="{Binding KindLabel}" Width="130" SortMemberPath="KindLabel"/>
+                <DataGridTextColumn Header="Previous" Binding="{Binding PrevText}" Width="90" SortMemberPath="PrevBytes"/>
+                <DataGridTextColumn Header="Current" Binding="{Binding CurrText}" Width="90" SortMemberPath="CurrBytes"/>
+                <DataGridTemplateColumn Header="Change" Width="100" SortMemberPath="Delta" CanUserSort="True">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding ChangeText}" FontWeight="SemiBold" VerticalAlignment="Center"
+                                       Foreground="{Binding ChangeBrushKey, Converter={StaticResource BrushFromKey}}"/>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="Rate" Binding="{Binding RateText}" Width="90"/>
+                <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="80" SortMemberPath="Status"/>
+            </DataGrid.Columns>
+            <DataGrid.ContextMenu>
+                <ContextMenu>
+                    <MenuItem Header="Show in Explorer" Click="RevealItem_Click"/>
+                </ContextMenu>
+            </DataGrid.ContextMenu>
+        </DataGrid>
+
+        <!-- Footer -->
+        <Grid Grid.Row="4" Margin="12,8,12,12">
+            <TextBlock x:Name="StatusText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                       FontSize="12" Opacity="0.75" Foreground="{DynamicResource FtTextSecondary}" Text=""/>
+        </Grid>
+    </Grid>
+</ui:FluentWindow>

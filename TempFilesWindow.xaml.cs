@@ -277,6 +277,11 @@ public partial class TempFilesWindow
 
         var moved = succeeded.Count;
 
+        // Feed the storage history: how much space came back through the app.
+        long recovered = succeeded.Sum(i => i.IsDirectory ? i.FolderSizeBytes ?? 0 : i.SizeBytes);
+        if (recovered > 0)
+            HistoryStore.LogRecovered(recovered, "Temporary files");
+
         _pendingDelete = null;
         DeleteProgressBar.Value = targets.Count;
         DeleteProgressPanel.Visibility = Visibility.Collapsed;

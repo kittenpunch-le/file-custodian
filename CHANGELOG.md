@@ -3,6 +3,12 @@
 All notable changes to File Custodian are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **Intelligent cleanup recommendations** (🧹 button): scans for files that are likely unnecessary without ever proposing to remove whole apps or projects — temporary leftovers, browser/shader caches, crash dumps, build artifacts (`bin`/`obj`/`target`), project dependencies (`node_modules`/`.venv`), old installers, obsolete backups, and byte-identical duplicate media/documents. Every recommendation carries an explanation, an estimated recoverable size, a risk level (low → requires review), and the consequence of removing it. Low-risk items are pre-selected; riskier ones wait for manual review. Cleanup goes through the same guarded Recycle-Bin flow, and recovered space is logged to the storage history.
+- **Storage history and growth tracking** (📈 button): a lightweight SQLite snapshot (%APPDATA%\FileCustodian\history.db) is saved after every smart scan — one row per logical storage unit plus drive free space. The history window compares any two snapshots: what grew, shrank, appeared or disappeared, with per-folder deltas, a per-day growth rate, net-change summary, and the total space recovered through the app ("how much have I recovered?").
+
 ## [1.1.0] - 2026-12-13
 
 ### Added

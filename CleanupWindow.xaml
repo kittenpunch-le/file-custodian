@@ -1,0 +1,200 @@
+<ui:FluentWindow x:Class="FileCustodian.CleanupWindow"
+        Icon="app.ico"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+        xmlns:local="clr-namespace:FileCustodian"
+        Title="Cleanup recommendations"
+        Width="1180" Height="700"
+        MinWidth="880" MinHeight="520"
+        WindowStartupLocation="CenterOwner">
+
+    <Window.Resources>
+        <local:ResourceBrushConverter x:Key="BrushFromKey"/>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <ui:TitleBar Grid.Row="0" Title="Cleanup recommendations"/>
+
+        <!-- Toolbar: what this is, totals, and the scan controls -->
+        <ui:Card Grid.Row="1" Margin="12,4,12,8" Padding="12,10">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                    <TextBlock Foreground="{DynamicResource FtTextSecondary}" FontSize="12" TextWrapping="Wrap"
+                               Text="Potentially unnecessary files — caches, dumps, build output, old installers and more. Low-risk items are pre-selected; anything that merely looks unnecessary waits for your review. Nothing is deleted without confirmation, and everything goes to the Recycle Bin."/>
+                    <TextBlock x:Name="TotalsText" Margin="0,6,0,0" FontSize="13" FontWeight="SemiBold"
+                               Foreground="{DynamicResource FtTextPrimary}" Text="Analysing…"/>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="SelectLowRiskButton" Content="Select low-risk" Padding="12,6" Margin="0,0,8,0"
+                            Click="SelectLowRisk_Click"
+                            ToolTip="Tick every low-risk recommendation (they start ticked; use this after unticking some)"/>
+                    <Button x:Name="ClearSelectionButton" Content="Clear" Padding="12,6" Margin="0,0,8,0"
+                            Click="ClearSelection_Click" ToolTip="Untick everything"/>
+                    <Button x:Name="RefreshButton" Content="⟳  Re-scan" Padding="12,6"
+                            Click="Refresh_Click"/>
+                </StackPanel>
+            </Grid>
+        </ui:Card>
+
+        <!-- Recommendations grid + details -->
+        <Grid Grid.Row="2" Margin="12,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MinWidth="520"/>
+                <ColumnDefinition Width="300"/>
+            </Grid.ColumnDefinitions>
+
+            <DataGrid x:Name="CleanupGrid" Grid.Column="0"
+                      AutoGenerateColumns="False" IsReadOnly="True"
+                      CanUserAddRows="False" CanUserDeleteRows="False"
+                      HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                      SelectionMode="Extended" SelectionUnit="FullRow"
+                      RowStyle="{StaticResource FtDataRowStyle}"
+                      RowBackground="Transparent" AlternatingRowBackground="Transparent"
+                      Background="Transparent" Foreground="{DynamicResource FtTextPrimary}"
+                      MouseDoubleClick="CleanupGrid_MouseDoubleClick">
+                <DataGrid.Columns>
+                    <DataGridTemplateColumn Header="" Width="52" CanUserSort="False">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Header="Risk" Width="118" CanUserSort="False">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding RiskLabel}" FontSize="11" FontWeight="SemiBold"
+                                           VerticalAlignment="Center"
+                                           Foreground="{Binding RiskBrushKey, Converter={StaticResource BrushFromKey}}"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="Category" Binding="{Binding CategoryLabel}" Width="150" SortMemberPath="CategoryLabel"/>
+                    <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" SortMemberPath="Name"/>
+                    <DataGridTextColumn Header="Size" Binding="{Binding SizeText}" Width="90" SortMemberPath="Bytes"/>
+                    <DataGridTextColumn Header="Modified" Binding="{Binding ModifiedText}" Width="110" SortMemberPath="Modified"/>
+                </DataGrid.Columns>
+                <DataGrid.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="Show in Explorer" Click="RevealItem_Click"/>
+                        <Separator/>
+                        <MenuItem Header="Move selected to Recycle Bin…" Click="DeleteSelected_Click"/>
+                    </ContextMenu>
+                </DataGrid.ContextMenu>
+            </DataGrid>
+
+            <!-- Details for the selected recommendation -->
+            <ui:Card Grid.Column="1" Margin="12,0,0,0" Padding="14">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <TextBlock x:Name="DetailName" Grid.Row="0" Text="Details" FontSize="15" FontWeight="SemiBold"
+                               TextWrapping="Wrap" Foreground="{DynamicResource FtTextPrimary}"/>
+                    <TextBlock x:Name="DetailRisk" Grid.Row="1" Margin="0,6,0,0" FontSize="12" FontWeight="SemiBold"
+                               Text="Select a recommendation to see why it's listed and what removing it would mean."
+                               TextWrapping="Wrap" Foreground="{DynamicResource FtTextSecondary}"/>
+                    <ScrollViewer Grid.Row="2" Margin="0,10,0,0" VerticalScrollBarVisibility="Auto">
+                        <TextBlock x:Name="DetailText" TextWrapping="Wrap" FontSize="12"
+                                   Foreground="{DynamicResource FtTextPrimary}"/>
+                    </ScrollViewer>
+                </Grid>
+            </ui:Card>
+        </Grid>
+
+        <!-- Footer -->
+        <Grid Grid.Row="3" Margin="12,8,12,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock x:Name="StatusText" VerticalAlignment="Center" MaxWidth="560" TextTrimming="CharacterEllipsis"
+                           FontSize="12" Opacity="0.75" Foreground="{DynamicResource FtTextSecondary}" Text="Analysing…"/>
+                <ProgressBar x:Name="ScanBar" Width="140" Height="6" Margin="10,0,0,0"
+                             IsIndeterminate="True" VerticalAlignment="Center" Visibility="Collapsed"
+                             Foreground="#CFE8FF" Background="{DynamicResource FtChipBackground}"/>
+            </StackPanel>
+            <Button x:Name="DeleteSelectedButton" Grid.Column="1" Padding="14,6" IsEnabled="False"
+                    Click="DeleteSelected_Click"
+                    ToolTip="Moves the ticked items to the Recycle Bin, after asking you first">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="🗑" Margin="0,0,6,0"/>
+                    <TextBlock x:Name="DeleteButtonText" Text="Move selected to Recycle Bin"/>
+                </StackPanel>
+            </Button>
+        </Grid>
+
+        <!-- Delete confirmation overlay (same guarded flow as the other windows) -->
+        <Grid x:Name="DeleteOverlay" Grid.RowSpan="4" Visibility="Collapsed" Background="#99000000">
+            <Border Background="{DynamicResource FtOverlayCard}" BorderBrush="{DynamicResource FtOverlayBorder}"
+                    BorderThickness="1" CornerRadius="8"
+                    MaxWidth="560" MaxHeight="600"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Padding="24">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Grid.Row="0" Text="Move items to the Recycle Bin?"
+                               FontSize="20" FontWeight="SemiBold"
+                               Foreground="{DynamicResource FtTextPrimary}"/>
+                    <TextBlock x:Name="DeleteSummaryText" Grid.Row="1" Margin="0,10,0,0"
+                               TextWrapping="Wrap" Opacity="0.8"
+                               Foreground="{DynamicResource FtTextPrimary}"
+                               Text="Nothing will be permanently deleted without your confirmation."/>
+
+                    <TextBlock x:Name="DeleteWarningText" Grid.Row="2" Margin="0,10,0,0"
+                               TextWrapping="Wrap" FontSize="13" FontWeight="SemiBold"
+                               Foreground="#E8A33D" Visibility="Collapsed"/>
+
+                    <Border Grid.Row="3" Margin="0,12,0,0"
+                            BorderBrush="{DynamicResource FtOverlayBorder}" BorderThickness="1" CornerRadius="6"
+                            MaxHeight="280">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="10,8">
+                            <ItemsControl x:Name="DeletePreviewList" Foreground="{DynamicResource FtTextPrimary}"/>
+                        </ScrollViewer>
+                    </Border>
+
+                    <StackPanel x:Name="DeleteProgressPanel" Grid.Row="4" Margin="0,14,0,0"
+                                Visibility="Collapsed">
+                        <TextBlock x:Name="DeleteProgressText" FontSize="13"
+                                   Foreground="{DynamicResource FtTextPrimary}"
+                                   TextTrimming="CharacterEllipsis"/>
+                        <ProgressBar x:Name="DeleteProgressBar" Height="6" Margin="0,8,0,0" Minimum="0"/>
+                    </StackPanel>
+
+                    <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+                        <Button x:Name="CancelDeleteButton" Content="Cancel" Padding="16,7" Margin="0,0,10,0"
+                                Click="CancelDelete_Click" IsCancel="True"/>
+                        <Button x:Name="ConfirmDeleteButton" Content="Move to Recycle Bin" Padding="16,7"
+                                Background="#C42B1C" Foreground="White" Click="ConfirmDelete_Click"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</ui:FluentWindow>

@@ -267,6 +267,18 @@ public partial class MainWindow
         window.Show();
     }
 
+    private void Cleanup_Click(object sender, RoutedEventArgs e)
+    {
+        var window = new CleanupWindow { Owner = this };
+        window.Show();
+    }
+
+    private void History_Click(object sender, RoutedEventArgs e)
+    {
+        var window = new HistoryWindow { Owner = this };
+        window.Show();
+    }
+
     // ---------- Scanning ----------
 
     private int _scanGeneration;
@@ -434,6 +446,18 @@ public partial class MainWindow
             ScanProgressBar.Value = ScanProgressBar.Maximum; // finish at 100% before hiding
             ScanPercentText.Text = "100%";
             _ = LoadDriveMetersAsync();
+
+            // Save this scan as a storage-history snapshot (lightweight: one
+            // row per logical unit, plus drive free space). Runs in the
+            // background so the results appear immediately.
+            var snapshot = result.Folders
+                .Select(f => new SnapshotEntry(
+                    f.Path,
+                    Path.GetFileName(f.Path.TrimEnd('\\', '/')),
+                    f.KindLabel,
+                    f.Bytes))
+                .ToList();
+            _ = Task.Run(() => HistoryStore.RecordScan(snapshot));
         }
         catch (OperationCanceledException)
         {
@@ -723,6 +747,11 @@ public partial class MainWindow
         }
 
         var moved = succeeded.Count;
+
+        // Feed the storage history: how much space came back through the app.
+        long recovered = succeeded.Sum(i => i.IsDirectory ? i.FolderSizeBytes ?? 0 : i.SizeBytes);
+        if (recovered > 0)
+            HistoryStore.LogRecovered(recovered, "Main window");
 
         // If the summary panel was showing a deleted item, clear it.
         if (_summarizingItem != null && succeeded.Contains(_summarizingItem))

@@ -117,5 +117,14 @@ public partial class App : Application
         Set("FtChipBackground", dark ? "#1FF3F3F3" : "#14000000");
         Set("FtOverlayCard", dark ? "#2B2B2B" : "#FFFFFF");
         Set("FtOverlayBorder", dark ? "#33F3F3F3" : "#2E000000");
+
+        // Cleanup risk tiers and storage-history change colours.
+        Set("FtRiskLow", dark ? "#5BBF6A" : "#1A7F37");
+        Set("FtRiskLowModerate", dark ? "#C9B44A" : "#9A6700");
+        Set("FtRiskModerate", dark ? "#E8A33D" : "#BC4C00");
+        Set("FtRiskReview", dark ? "#E5534B" : "#C42B1C");
+        // Growth reads red (storage consumed), shrinkage green (space freed).
+        Set("FtGrowUp", dark ? "#E5534B" : "#C42B1C");
+        Set("FtGrowDown", dark ? "#5BBF6A" : "#1A7F37");
     }
 }

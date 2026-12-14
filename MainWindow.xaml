@@ -49,6 +49,10 @@
                             Click="TempFiles_Click" ToolTip="Browse temporary files (%TEMP% and C:\Windows\Temp)"/>
                     <Button Content="🔍  Space hogs" Padding="12,6" Margin="8,0,0,0"
                             Click="SpaceHogs_Click" ToolTip="Find the folders using up the most space (system folders are skipped)"/>
+                    <Button Content="🧹  Cleanup ideas" Padding="12,6" Margin="8,0,0,0"
+                            Click="Cleanup_Click" ToolTip="Recommendations for files that are likely unnecessary — caches, dumps, build output, duplicates and more"/>
+                    <Button Content="📈  History" Padding="12,6" Margin="8,0,0,0"
+                            Click="History_Click" ToolTip="How your storage has changed between scans — what grew, shrank, and how much you've recovered"/>
                     <Button x:Name="ThemeToggleButton" Content="🌓" Padding="10,6" Margin="8,0,0,0"
                             Click="ThemeToggle_Click" ToolTip="Switch between light and dark mode"/>
                 </StackPanel>
