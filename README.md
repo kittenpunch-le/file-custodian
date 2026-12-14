@@ -1,10 +1,9 @@
 # File Custodian
 
-A modern Windows (Fluent/WinUI-style) app built with WPF + WPF-UI (.NET 10) that lists
-the items in your Downloads folder and any extra folders you add, identifies each file by
-type, and lets you delete files **only** after you explicitly confirm.
+An app that lists the items in your Downloads folder and any extra folders you add, identifies each file 
+by type, and lets you delete files **only** after you explicitly confirm.
 
-Coded using Qwen4-35B-A3B on local hardware. Available under Apache 2.0.
+Coded with help from Qwen4-35B-A3B on local hardware. Available under Apache 2.0.
 
 ## Modes
 - **Smart mode** (default): no folders to add — File Custodian scans every drive and
