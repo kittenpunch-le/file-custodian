@@ -13,7 +13,9 @@
     <Product>File Custodian</Product>
     <AssemblyTitle>File Custodian</AssemblyTitle>
     <Version>1.1.1</Version>
-    <InformationalVersion>1.1.1</InformationalVersion>
+    <!-- "1.1.1a" isn't a valid AssemblyVersion, so the suffix rides along as
+         the informational version shown in file properties. -->
+    <InformationalVersion>1.1.1a</InformationalVersion>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>app.ico</ApplicationIcon>
   </PropertyGroup>

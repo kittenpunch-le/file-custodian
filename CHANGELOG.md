@@ -3,6 +3,18 @@
 All notable changes to File Custodian are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.1.1a] - 2026-12-13
+
+Bug-sweep release over 1.1.1. No new features.
+
+### Fixed
+- **Storage history growth rate**: comparing scans picked backwards in time (older scan as "current") produced meaningless per-day figures; rates now only appear for forward-in-time comparisons.
+- **Cleanup recommendations (beta)**: a superseded analysis — after pressing Re-scan mid-run, or after closing the window — could re-enable the grid, hide the progress bar and overwrite the new run's status messages; stale runs are now ignored, and closing the window cancels the background walk.
+- **Recovered-space totals**: folders whose size was still computing at delete time counted as zero in the "recovered with File Custodian" total; sizes are now measured before anything is moved, so the history total is accurate.
+
+### Chores
+- Removed a stray `*_wpftmp.csproj` build artifact from the repository and added the pattern to `.gitignore`.
+
 ## [1.1.1] - 2026-12-13
 
 ### Added
