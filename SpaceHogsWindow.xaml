@@ -3,8 +3,8 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
         Title="Space hogs"
-        Width="820" Height="580"
-        MinWidth="600" MinHeight="400"
+        Width="900" Height="640"
+        MinWidth="640" MinHeight="440"
         WindowStartupLocation="CenterOwner">
 
     <Grid>
@@ -12,6 +12,7 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
@@ -21,9 +22,14 @@
         <ui:Card Grid.Row="1" Margin="12,4,12,8" Padding="12,10">
             <StackPanel Orientation="Horizontal">
                 <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource FtTextSecondary}"
-                           Text="The folders using up the most space. System folders (Windows, Program Files, Recycle Bin, hidden files) are skipped."
-                           TextWrapping="Wrap" FontSize="12" Margin="0,0,12,0" MaxWidth="420"/>
-                <Button x:Name="ScanButton" Content="⟳  Rescan" Padding="12,6" Click="Rescan_Click"/>
+                           Text="Smart mode finds logical units — apps, games, projects — instead of overlapping folders. System folders are skipped."
+                           TextWrapping="Wrap" FontSize="12" Margin="0,0,12,0" MaxWidth="380"/>
+                <ComboBox x:Name="ModeBox" Width="150" VerticalAlignment="Center" SelectionChanged="ModeBox_SelectionChanged"
+                          ToolTip="Smart folders detects apps/projects; All folders is the traditional size ranking">
+                    <ComboBoxItem Content="Smart folders" IsSelected="True"/>
+                    <ComboBoxItem Content="All folders"/>
+                </ComboBox>
+                <Button x:Name="ScanButton" Content="⟳  Rescan" Padding="12,6" Margin="8,0,0,0" Click="Rescan_Click"/>
                 <Button x:Name="CancelButton" Content="Cancel" Padding="12,6" Margin="8,0,0,0"
                         IsEnabled="False" Click="Cancel_Click"/>
             </StackPanel>
@@ -35,9 +41,12 @@
                   CanUserAddRows="False" CanUserDeleteRows="False"
                   HeadersVisibility="Column" GridLinesVisibility="Horizontal"
                   Background="Transparent" Foreground="{DynamicResource FtTextPrimary}"
+                  SelectionChanged="ResultsGrid_SelectionChanged"
                   MouseDoubleClick="ResultsGrid_MouseDoubleClick">
             <DataGrid.Columns>
-                <DataGridTextColumn Header="Size" Binding="{Binding SizeText}" Width="110" SortMemberPath="Bytes"/>
+                <DataGridTextColumn Header="Size" Binding="{Binding SizeText}" Width="100" SortMemberPath="Bytes"/>
+                <DataGridTextColumn Header="Type" Binding="{Binding KindLabel}" Width="170" SortMemberPath="KindLabel"/>
+                <DataGridTextColumn Header="Confidence" Binding="{Binding ConfidenceText}" Width="90" SortMemberPath="Confidence"/>
                 <DataGridTextColumn Header="Folder" Binding="{Binding FolderPath}" Width="*" SortMemberPath="FolderPath"/>
             </DataGrid.Columns>
             <DataGrid.ContextMenu>
@@ -47,8 +56,46 @@
             </DataGrid.ContextMenu>
         </DataGrid>
 
+        <!-- Breakdown of the selected smart folder -->
+        <ui:Card x:Name="BreakdownPanel" Grid.Row="3" Margin="12,8,12,0" Padding="14,10" Visibility="Collapsed">
+            <StackPanel>
+                <TextBlock x:Name="BreakdownHeading" FontSize="14" FontWeight="SemiBold"
+                           TextWrapping="Wrap" Foreground="{DynamicResource FtTextPrimary}"/>
+                <TextBlock x:Name="BreakdownAdvice" Margin="0,4,0,8" FontSize="12" Opacity="0.85"
+                           TextWrapping="Wrap" Foreground="{DynamicResource FtTextSecondary}"/>
+                <ItemsControl x:Name="BreakdownList" MaxHeight="180">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="180"/>
+                                    <ColumnDefinition Width="90"/>
+                                    <ColumnDefinition Width="170"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="{Binding Name}" FontSize="12"
+                                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource FtTextPrimary}"/>
+                                <TextBlock Grid.Column="1" Text="{Binding SizeText}" FontSize="12"
+                                           VerticalAlignment="Center" Opacity="0.8"
+                                           Foreground="{DynamicResource FtTextPrimary}"/>
+                                <Border Grid.Column="2" Height="8" CornerRadius="4" VerticalAlignment="Center"
+                                        Background="{DynamicResource FtChipBackground}">
+                                    <Border CornerRadius="4" HorizontalAlignment="Left" Height="8"
+                                            Width="{Binding BarWidth}" Background="{Binding BarBrush}"/>
+                                </Border>
+                                <TextBlock Grid.Column="3" Text="{Binding PercentText}" FontSize="11" Margin="8,0,0,0"
+                                           VerticalAlignment="Center" Opacity="0.7"
+                                           Foreground="{DynamicResource FtTextSecondary}"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </ui:Card>
+
         <!-- Status -->
-        <Grid Grid.Row="3" Margin="12,8,12,12">
+        <Grid Grid.Row="4" Margin="12,8,12,12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>

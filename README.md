@@ -39,10 +39,22 @@ Coded using Qwen4-35B-A3B on local hardware. Available under Apache 2.0.
   fill level — colour-coded bar (green < 75%, amber < 90%, red above), percentage full,
   and used/total capacity. Hover a meter for used/free detail. Refreshes with F5.
 - **Space hogs**: the 🔍 button scans your drives for the folders using up the most
-  space, ranked largest first. System and critical locations (Windows, Program Files,
-  ProgramData, Recycle Bin, hidden/system folders, junctions) are never entered or
-  counted, and root system files (pagefile etc.) are excluded. Scans run in the
-  background with progress and a Cancel button; double-click a result to open it.
+  space. Two modes:
+  - **Smart folders** (default) detects *logical* storage units instead of overlapping
+    directories: installed applications (registry install locations and exe/dll
+    signatures), Steam games, git repos, JavaScript/Python/Visual Studio/Rust/Unreal/
+    Unity projects, media projects, AI model collections, virtual machines, caches.
+    Each folder gets a confidence score; component folders (node_modules, bin/obj,
+    caches) are folded into their project instead of listed separately, and containers
+    holding several projects are skipped in favour of the projects themselves.
+    Selecting a result shows a component breakdown with percentage bars, a potential
+    cleanup estimate (regenerable parts in amber), and a removal recommendation
+    (uninstaller for apps, Steam for games, review for projects).
+  - **All folders** is the traditional recursive size ranking.
+  System and critical locations (Windows, Program Files, ProgramData, Recycle Bin,
+  top-level hidden folders, junctions) are never entered or counted, and root system
+  files (pagefile etc.) are excluded. Scans run in the background with progress and a
+  Cancel button; double-click a result to open it.
 - **Recycle Bin**: the 🗑 button opens the Windows Recycle Bin so you can restore or
   permanently clear items that File Custodian moved there.
 - **Temp files**: the 🧹 button opens a Temp Files window listing the items in your user

@@ -133,8 +133,14 @@ public static class DiskScanner
         {
             var attrs = dir.Attributes;
             if ((attrs & FileAttributes.ReparsePoint) != 0) return true;   // junctions double-count
-            if ((attrs & (FileAttributes.Hidden | FileAttributes.System)) != 0) return true;
-            if (topLevel && CriticalNames.Contains(dir.Name)) return true;
+            if (topLevel)
+            {
+                // At the top level, hidden/system means operating-system
+                // territory; deeper down, hidden folders (like .git) are real
+                // user data and must be measured.
+                if ((attrs & (FileAttributes.Hidden | FileAttributes.System)) != 0) return true;
+                if (CriticalNames.Contains(dir.Name)) return true;
+            }
             return false;
         }
         catch
