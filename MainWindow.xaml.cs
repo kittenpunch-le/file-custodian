@@ -219,7 +219,7 @@ public partial class MainWindow
 
         if (SmartMode)
         {
-            await ScanLargestFilesAsync(generation);
+            await ScanSmartUnitsAsync(generation);
             return;
         }
 
@@ -288,13 +288,15 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// Smart mode: the top files by size across every drive, no folders needed.
+    /// Smart mode: detects the logical storage units across every drive —
+    /// installed apps, games, projects, collections — using the same engine
+    /// as the Space Hogs window. No folder setup needed.
     /// </summary>
-    private async Task ScanLargestFilesAsync(int generation)
+    private async Task ScanSmartUnitsAsync(int generation)
     {
         CancelScanButton.Visibility = Visibility.Visible;
         CancelScanButton.IsEnabled = true;
-        StatusText.Text = "Scanning for the largest files…";
+        StatusText.Text = "Scanning for the biggest apps, games and projects…";
         _scanCts = new CancellationTokenSource();
 
         IProgress<string> progress = new Progress<string>(msg =>
@@ -304,27 +306,44 @@ public partial class MainWindow
 
         try
         {
-            var scanned = await BigFileScanner.ScanAsync(500, progress, _scanCts.Token);
+            var result = await SmartScanner.ScanAsync(progress, _scanCts.Token);
             if (generation != _scanGeneration) return;
 
             _items.Clear();
             ResetSummary();
-            foreach (var item in scanned)
+
+            int added = 0;
+            foreach (var folder in result.Folders.Take(500))
             {
-                item.PropertyChanged += Item_PropertyChanged;
-                _items.Add(item);
+                try
+                {
+                    var item = new FileItem
+                    {
+                        FullPath = folder.Path,
+                        SourceFolder = Path.GetDirectoryName(folder.Path) ?? "",
+                        IsDirectory = true,
+                        Modified = Directory.GetLastWriteTime(folder.Path),
+                        Category = FileCategory.Folder,
+                        KindLabel = folder.KindLabel,
+                    };
+                    item.SetFolderSize(folder.Bytes); // the scan already measured it
+                    item.PropertyChanged += Item_PropertyChanged;
+                    _items.Add(item);
+                    added++;
+                }
+                catch { /* folder vanished mid-scan */ }
             }
 
             _view = CollectionViewSource.GetDefaultView(_items);
             _view.Filter = FilterItems;
             _view.SortDescriptions.Clear();
-            _view.SortDescriptions.Add(new SortDescription(nameof(FileItem.SizeBytes), ListSortDirection.Descending));
+            _view.SortDescriptions.Add(new SortDescription(nameof(FileItem.SortSizeBytes), ListSortDirection.Descending));
             _view.Refresh();
 
             FileGrid.IsEnabled = true;
-            StatusText.Text = scanned.Count > 0
-                ? $"The {scanned.Count} largest files across your drives — delete here works exactly like Advanced mode."
-                : "No files found outside system areas.";
+            StatusText.Text = added > 0
+                ? $"Found {added} logical storage unit(s) across your drives ({result.DirectoriesScanned:N0} folders analysed) — the same guarded tools work here."
+                : "No logical units found outside system areas.";
             _ = LoadDriveMetersAsync();
         }
         catch (OperationCanceledException)

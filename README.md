@@ -8,17 +8,19 @@ Coded using Qwen4-35B-A3B on local hardware. Available under Apache 2.0.
 
 ## Modes
 - **Smart mode** (default): no folders to add — File Custodian scans every drive and
-  shows the **largest files on your computer**, biggest first, with the same type
-  identification, summaries, selection tools, and guarded deletion as everywhere else.
-  System areas (Windows, Program Files, hidden files, junctions) are skipped, and a
-  Cancel button stops a scan at any time.
+  shows its **logical storage units**: installed applications, Steam games, dev
+  projects, media projects, AI model collections, virtual machines and other
+  self-contained units — ranked by size, labelled with what they are, with the same
+  summaries, selection tools, and guarded deletion as everywhere else. System areas
+  (Windows, Program Files, hidden files, junctions) are skipped, and a Cancel button
+  stops a scan at any time.
 - **Advanced mode**: the classic behaviour — list the items in your Downloads folder
   and any folders you add, with chips, search, and category filters.
 The mode is remembered between runs; switch with the dropdown at the top left.
 
 ## Features
-- **Lists items** (files and folders) from your Downloads folder on startup (advanced mode),
-  or the largest files on all drives (smart mode).
+- **Lists items** (files and folders) from your Downloads folder on startup (advanced
+  mode), or the detected logical storage units across all drives (smart mode).
 - **Identifies each item**: type category (Image, Video, Audio, Document, Spreadsheet,
   Presentation, Archive, App/Installer, Code, Font, Other), size, and last-modified date.
 - **Add folders**: "＋ Add folder" lets you watch folders on any drive. The list of

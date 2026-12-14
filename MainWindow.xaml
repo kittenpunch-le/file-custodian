@@ -31,7 +31,7 @@
                 <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                     <ComboBox x:Name="ModeBox" Width="160" VerticalAlignment="Center"
                               SelectionChanged="ModeBox_SelectionChanged"
-                              ToolTip="Smart: the largest files anywhere on your drives — no setup. Advanced: your own watched folders.">
+                              ToolTip="Smart: the biggest apps, games and projects on your drives — no setup. Advanced: your own watched folders.">
                         <ComboBoxItem Content="Smart mode" IsSelected="True"/>
                         <ComboBoxItem Content="Advanced mode"/>
                     </ComboBox>
@@ -56,7 +56,7 @@
                 <TextBlock x:Name="SmartHint" Grid.Column="1" Margin="16,0" VerticalAlignment="Center"
                            FontSize="12" Opacity="0.75" TextTrimming="CharacterEllipsis"
                            Visibility="Collapsed" Foreground="{DynamicResource FtTextSecondary}"
-                           Text="Showing the largest files across all your drives — no folders needed. Switch to Advanced mode for your own folders."/>
+                           Text="Showing the biggest apps, games and projects across all your drives — no folders needed. Switch to Advanced mode for your own folders."/>
                 <ScrollViewer x:Name="FolderChipsPanel" Grid.Column="1" VerticalScrollBarVisibility="Disabled"
                               HorizontalScrollBarVisibility="Auto" Margin="16,0"
                               VerticalAlignment="Center">

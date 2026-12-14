@@ -14,7 +14,14 @@ public sealed partial class FileItem : INotifyPropertyChanged
     public FileCategory Category { get; init; }
 
     public string Name => Path.GetFileName(FullPath);
-    public string TypeLabel => IsDirectory ? "Folder" : Catalog.GetLabel(Category);
+
+    /// <summary>
+    /// Optional friendly type override — smart scans label detected folders
+    /// ("Steam game", "JavaScript project", …) instead of the generic "Folder".
+    /// </summary>
+    public string? KindLabel { get; init; }
+
+    public string TypeLabel => KindLabel ?? (IsDirectory ? "Folder" : Catalog.GetLabel(Category));
     public string Emoji => IsDirectory ? "📁" : Catalog.GetEmoji(Category);
 
     /// <summary>Total size of a folder's contents, computed in the background. Null until known.</summary>
