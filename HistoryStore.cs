@@ -200,8 +200,11 @@ public static class HistoryStore
         if (_broken || currentScanId == baseScanId) return rows;
 
         DateTime? currentWhen = ScanTime(currentScanId), baseWhen = ScanTime(baseScanId);
+        // Only forward-in-time comparisons get a rate: picking an older scan
+        // as "current" would otherwise divide by a clamped sliver of a day
+        // and show a meaningless per-day figure.
         double days = currentWhen.HasValue && baseWhen.HasValue
-            ? Math.Max((currentWhen.Value - baseWhen.Value).TotalDays, 1.0 / 24)
+            ? Math.Max((currentWhen.Value - baseWhen.Value).TotalDays, 0)
             : 0;
 
         try

@@ -242,13 +242,29 @@ public partial class TempFilesWindow
                 : $"Moving {p.Done + 1} of {targets.Count}: {p.Name}";
         });
 
-        var (succeeded, failed) = await Task.Run(() =>
+        var (succeeded, failed, recovered) = await Task.Run(() =>
         {
             var ok = new List<FileItem>();
             var bad = 0;
+            long recoveredBytes = 0;
             foreach (var item in targets)
             {
                 progress.Report((ok.Count + bad, item.Name));
+
+                // Measure before deleting: a folder whose size was still
+                // unknown ("…" in the grid) would otherwise contribute zero
+                // to the storage-history total.
+                long size = item.SizeBytes;
+                if (item.IsDirectory)
+                {
+                    size = item.FolderSizeBytes ?? 0;
+                    if (item.FolderSizeBytes is null)
+                    {
+                        try { size = FolderSizer.Collect(item.FullPath); }
+                        catch { size = 0; }
+                    }
+                }
+
                 try
                 {
                     if (item.IsDirectory)
@@ -258,6 +274,7 @@ public partial class TempFilesWindow
                         FileSystem.DeleteFile(item.FullPath,
                             UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
                     ok.Add(item);
+                    recoveredBytes += size;
                 }
                 catch
                 {
@@ -265,7 +282,7 @@ public partial class TempFilesWindow
                     bad++;
                 }
             }
-            return (ok, bad);
+            return (ok, bad, recoveredBytes);
         });
 
         // Only remove items that were actually moved; failures stay visible.
@@ -278,7 +295,6 @@ public partial class TempFilesWindow
         var moved = succeeded.Count;
 
         // Feed the storage history: how much space came back through the app.
-        long recovered = succeeded.Sum(i => i.IsDirectory ? i.FolderSizeBytes ?? 0 : i.SizeBytes);
         if (recovered > 0)
             HistoryStore.LogRecovered(recovered, "Temporary files");
 

@@ -32,6 +32,9 @@ public partial class CleanupWindow
         GridTools.AttachDragSelect(CleanupGrid);
         GridTools.AttachClickSelection(CleanupGrid);
         CleanupGrid.SelectionChanged += CleanupGrid_SelectionChanged;
+        // Closing mid-analysis shouldn't leave the background walk chewing
+        // through drives for a window nobody can see.
+        Closing += (_, _) => _scanCts?.Cancel();
         _ = AnalyzeAsync();
     }
 
@@ -41,7 +44,8 @@ public partial class CleanupWindow
     {
         _scanCts?.Cancel();
         _scanCts = new CancellationTokenSource();
-        var ct = _scanCts.Token;
+        var cts = _scanCts;
+        var ct = cts.Token;
 
         RefreshButton.IsEnabled = false;
         CleanupGrid.IsEnabled = false;
@@ -51,7 +55,9 @@ public partial class CleanupWindow
 
         IProgress<string> progress = new Progress<string>(text =>
         {
-            if (!ct.IsCancellationRequested) StatusText.Text = text;
+            // A superseded analysis must not write status over the new one.
+            if (!ct.IsCancellationRequested && ReferenceEquals(_scanCts, cts))
+                StatusText.Text = text;
         });
 
         try
@@ -75,14 +81,21 @@ public partial class CleanupWindow
         }
         catch (OperationCanceledException)
         {
-            StatusText.Text = "Analysis cancelled.";
+            if (ReferenceEquals(_scanCts, cts))
+                StatusText.Text = "Analysis cancelled.";
         }
         finally
         {
-            ScanBar.Visibility = Visibility.Collapsed;
-            CleanupGrid.IsEnabled = true;
-            RefreshButton.IsEnabled = true;
-            UpdateStatus();
+            // Only the analysis that is still current restores the UI; a
+            // superseded one finishing late must not re-enable controls or
+            // hide the bar while the new scan runs.
+            if (ReferenceEquals(_scanCts, cts))
+            {
+                ScanBar.Visibility = Visibility.Collapsed;
+                CleanupGrid.IsEnabled = true;
+                RefreshButton.IsEnabled = true;
+                UpdateStatus();
+            }
         }
     }
 
