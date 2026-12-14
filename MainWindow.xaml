@@ -236,12 +236,42 @@
                      a percentage. Smart scans know the total up front; the
                      watched-folder scan has nothing to count, so it falls back
                      to a flowing bar with no percentage. Both keep fixed-size
-                     slots so nothing moves while files are being scanned. -->
+                     slots so nothing moves while files are being scanned.
+
+                     Custom template: WPF-UI's stock progress template paints
+                     the fill in grey and ignores Foreground, so the bar would
+                     never show its colour. The template keeps the three parts
+                     WPF's ProgressBar sizes itself (PART_Track, PART_Indicator,
+                     PART_GlowRect): the determinate fill is accent blue, and
+                     indeterminate mode sweeps a light-blue glow instead. -->
                 <ProgressBar x:Name="ScanProgressBar" Width="220" Height="6" Margin="4,0,0,0"
                              IsIndeterminate="True" Visibility="Collapsed"
                              VerticalAlignment="Center"
-                             Foreground="#0078D4" Background="{DynamicResource FtChipBackground}"
-                             ToolTip="Searching your drives — this can take a minute on large disks"/>
+                             Foreground="#CFE8FF" Background="{DynamicResource FtChipBackground}"
+                             ToolTip="Searching your drives — this can take a minute on large disks">
+                    <ProgressBar.Template>
+                        <ControlTemplate TargetType="ProgressBar">
+                            <Border Background="{TemplateBinding Background}" CornerRadius="3"
+                                    SnapsToDevicePixels="True">
+                                <Grid x:Name="PART_Track" ClipToBounds="True">
+                                    <Rectangle x:Name="PART_Indicator" Fill="#0078D4"
+                                               RadiusX="3" RadiusY="3" HorizontalAlignment="Left"/>
+                                    <Rectangle x:Name="PART_GlowRect" Width="80"
+                                               HorizontalAlignment="Left" Margin="-80,0,0,0"
+                                               Visibility="Collapsed"/>
+                                </Grid>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <!-- Flowing mode (watched-folder scans): hide the
+                                     solid fill, sweep the glow across the track. -->
+                                <Trigger Property="IsIndeterminate" Value="True">
+                                    <Setter TargetName="PART_Indicator" Property="Visibility" Value="Collapsed"/>
+                                    <Setter TargetName="PART_GlowRect" Property="Visibility" Value="Visible"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </ProgressBar.Template>
+                </ProgressBar>
                 <TextBlock x:Name="ScanPercentText" Width="40" Margin="8,0,0,0"
                            TextAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed"
                            FontSize="12" FontWeight="SemiBold"
