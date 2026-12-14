@@ -226,8 +226,16 @@
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
-            <TextBlock x:Name="StatusText" Grid.Column="0" VerticalAlignment="Center"
-                       FontSize="12" Opacity="0.75" Foreground="{DynamicResource FtTextSecondary}" Text="Ready"/>
+            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock x:Name="StatusText" VerticalAlignment="Center"
+                           FontSize="12" Opacity="0.75" Foreground="{DynamicResource FtTextSecondary}" Text="Ready"/>
+                <!-- Shown while a scan is running. The total work is unknown up
+                     front (a full-drive sweep), so it's an indeterminate bar. -->
+                <ProgressBar x:Name="ScanProgressBar" Width="220" Height="5" Margin="12,0,0,0"
+                             IsIndeterminate="True" Visibility="Collapsed"
+                             VerticalAlignment="Center"
+                             ToolTip="Searching your drives — this can take a minute on large disks"/>
+            </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal">
                 <Button x:Name="SelectAllButton" Content="✓  Select all" Padding="12,6"
                         Margin="0,0,8,0" Click="SelectAll_Click"

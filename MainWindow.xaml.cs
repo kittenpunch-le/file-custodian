@@ -283,6 +283,7 @@ public partial class MainWindow
 
         RefreshButton.IsEnabled = false;
         StatusText.Text = "Scanning…";
+        ScanProgressBar.Visibility = Visibility.Visible;
         FileGrid.IsEnabled = false;
 
         if (SmartMode)
@@ -341,6 +342,7 @@ public partial class MainWindow
 
         FileGrid.IsEnabled = true;
         RefreshButton.IsEnabled = true;
+        ScanProgressBar.Visibility = Visibility.Collapsed;
 
         if (errors.Count > 0)
             StatusText.Text = $"Some folders could not be read: {string.Join("  |  ", errors)}";
@@ -428,6 +430,7 @@ public partial class MainWindow
             {
                 RefreshButton.IsEnabled = true;
                 CancelScanButton.Visibility = Visibility.Collapsed;
+                ScanProgressBar.Visibility = Visibility.Collapsed;
                 _scanCts = null;
             }
         }

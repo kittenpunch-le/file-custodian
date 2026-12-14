@@ -13,7 +13,8 @@ Coded using Qwen4-35B-A3B on local hardware. Available under Apache 2.0.
   self-contained units — ranked by size, labelled with what they are, with the same
   summaries, selection tools, and guarded deletion as everywhere else. System areas
   (Windows, Program Files, hidden files, junctions) are skipped - a Steam install inside Program Files is the one exception, and its
-  games are still detected - and a Cancel button stops a scan at any time.
+  games are still detected - and a Cancel button stops a scan at any time - a progress bar in
+  the status bar shows while a search is running.
 - **Advanced mode**: the classic behaviour — list the items in your Downloads folder
   and any folders you add, with chips, search, and category filters.
 The mode is remembered between runs; switch with the dropdown at the top left.
