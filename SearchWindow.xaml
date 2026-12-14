@@ -35,9 +35,9 @@
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <ComboBox Grid.Column="0" Margin="0,0,8,0"
-                                          ItemsSource="{Binding Fields}" SelectedItem="{Binding Field, Mode=TwoWay}"/>
+                                          ItemsSource="{Binding FieldOptions}" SelectedItem="{Binding Field, Mode=TwoWay}"/>
                                 <ComboBox Grid.Column="1" Margin="0,0,8,0"
-                                          ItemsSource="{Binding Ops}" SelectedItem="{Binding Op, Mode=TwoWay}"/>
+                                          ItemsSource="{Binding OpOptions}" SelectedItem="{Binding Op, Mode=TwoWay}"/>
                                 <TextBox Grid.Column="2" Margin="0,0,8,0" VerticalContentAlignment="Center"
                                          Text="{Binding Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                          ToolTip="Leave empty to ignore this condition"/>

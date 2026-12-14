@@ -15,6 +15,10 @@ public sealed class SearchCondition
     };
     public static readonly string[] Ops = { ">", "<", "=", "contains" };
 
+    // Instance pass-throughs: XAML data binding cannot see static members.
+    public IReadOnlyList<string> FieldOptions => Fields;
+    public IReadOnlyList<string> OpOptions => Ops;
+
     public string Field { get; set; } = "Size";
     public string Op { get; set; } = ">";
     public string Value { get; set; } = "";

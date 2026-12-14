@@ -69,11 +69,37 @@ public sealed class StorageIndex
     /// <summary>Drops the cached index so the next build scans afresh.</summary>
     public static void Invalidate() => Cached = null;
 
-    /// <summary>Builds (or returns the cached) index: smart scan + budgeted file walk.</summary>
-    public static async Task<StorageIndex> BuildAsync(IProgress<string>? progress, CancellationToken ct)
-    {
-        if (Cached is not null) return Cached;
+    /// <summary>
+    /// The in-flight build, shared so opening two views at once doesn't run
+    /// two full scans + file walks. Cleared when the task finishes either way.
+    /// </summary>
+    private static Task<StorageIndex>? _building;
 
+    /// <summary>
+    /// Builds (or returns the cached) index: smart scan + budgeted file walk.
+    /// Concurrent callers share one build; only the caller that started it
+    /// receives progress callbacks.
+    /// </summary>
+    public static Task<StorageIndex> BuildAsync(IProgress<string>? progress, CancellationToken ct)
+    {
+        if (Cached is not null) return Task.FromResult(Cached);
+        if (_building is null)
+        {
+            _building = BuildCoreAsync(progress, ct);
+            _ = _building.ContinueWith(
+                t =>
+                {
+                    if (ReferenceEquals(_building, t)) _building = null;
+                },
+                CancellationToken.None,
+                TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default);
+        }
+        return _building;
+    }
+
+    private static async Task<StorageIndex> BuildCoreAsync(IProgress<string>? progress, CancellationToken ct)
+    {
         IProgress<ScanProgress> scanProgress = progress is null
             ? new Progress<ScanProgress>(_ => { })
             : new Progress<ScanProgress>(p => progress.Report(p.Text));

@@ -24,6 +24,9 @@ public partial class CleanupWindow
     private List<CleanupCandidate>? _pendingDelete;
     /// <summary>File count from the last confirmation preview (for the action log).</summary>
     private long _lastPreviewFiles;
+    /// <summary>The background preview computation, awaited at confirm time so
+    /// the logged file count is ready even if the user confirms instantly.</summary>
+    private Task? _previewTask;
     private CancellationTokenSource? _scanCts;
 
     public CleanupWindow()
@@ -211,7 +214,7 @@ public partial class CleanupWindow
             ? "None — every selected item can go to the Recycle Bin."
             : $"{tooBig.Count} item(s) will be skipped (too large for the Recycle Bin): {string.Join(", ", tooBig.Take(3).Select(i => i.Name))}{(tooBig.Count > 3 ? "…" : "")}";
 
-        _ = Task.Run(() =>
+        _previewTask = Task.Run(() =>
         {
             long files = 0;
             bool capped = false;
@@ -363,7 +366,13 @@ public partial class CleanupWindow
             HistoryStore.LogRecovered(recovered, "Cleanup recommendations");
 
         // Record the operation itself so it can be reviewed (and its items
-        // restored from the Recycle Bin) later.
+        // restored from the Recycle Bin) later. Wait for the preview's file
+        // count first — confirming instantly would otherwise log zero files.
+        if (_previewTask is not null)
+        {
+            try { await _previewTask; }
+            catch { /* a failed count must not block the log */ }
+        }
         if (succeeded.Count > 0)
         {
             string detail = string.Join(", ", succeeded
