@@ -284,9 +284,11 @@ public partial class MainWindow
         RefreshButton.IsEnabled = false;
         StatusText.Text = "Scanning…";
         ScanProgressBar.Visibility = Visibility.Visible;
-        // Smart scans report real overall progress; the watched-folder scan
-        // has nothing to count, so it keeps the flowing bar.
+        // Smart scans report real overall progress (bar + percentage); the
+        // watched-folder scan has nothing to count, so it keeps the flowing
+        // bar with no percentage.
         ScanProgressBar.IsIndeterminate = !SmartMode;
+        ScanPercentText.Visibility = SmartMode ? Visibility.Visible : Visibility.Collapsed;
         FileGrid.IsEnabled = false;
 
         if (SmartMode)
@@ -373,10 +375,11 @@ public partial class MainWindow
         _scanCts = new CancellationTokenSource();
 
         // Smart scans know how many top-level areas there are in total, so the
-        // bar shows a real percentage of the whole sweep.
+        // bar and the percentage show real progress of the whole sweep.
         ScanProgressBar.IsIndeterminate = false;
         ScanProgressBar.Maximum = 1;
         ScanProgressBar.Value = 0;
+        ScanPercentText.Text = "0%";
 
         IProgress<ScanProgress> progress = new Progress<ScanProgress>(p =>
         {
@@ -384,6 +387,8 @@ public partial class MainWindow
             StatusText.Text = p.Text;
             ScanProgressBar.Maximum = p.Total;
             ScanProgressBar.Value = p.Done;
+            int percent = p.Total > 0 ? (int)Math.Round(p.Done * 100.0 / p.Total) : 0;
+            ScanPercentText.Text = $"{Math.Clamp(percent, 0, 100)}%";
         });
 
         try
@@ -427,6 +432,7 @@ public partial class MainWindow
                 ? $"Found {added} logical storage unit(s) across your drives ({result.DirectoriesScanned:N0} folders analysed) — the same guarded tools work here."
                 : "No logical units found outside system areas.";
             ScanProgressBar.Value = ScanProgressBar.Maximum; // finish at 100% before hiding
+            ScanPercentText.Text = "100%";
             _ = LoadDriveMetersAsync();
         }
         catch (OperationCanceledException)
@@ -444,6 +450,7 @@ public partial class MainWindow
                 RefreshButton.IsEnabled = true;
                 CancelScanButton.Visibility = Visibility.Collapsed;
                 ScanProgressBar.Visibility = Visibility.Collapsed;
+                ScanPercentText.Visibility = Visibility.Collapsed;
                 _scanCts = null;
             }
         }

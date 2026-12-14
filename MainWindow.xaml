@@ -227,14 +227,25 @@
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                <TextBlock x:Name="StatusText" VerticalAlignment="Center"
+                <!-- Fixed-width status text so the scan readout beside it never
+                     shifts around as messages of different lengths arrive. -->
+                <TextBlock x:Name="StatusText" Width="430" TextTrimming="CharacterEllipsis"
+                           VerticalAlignment="Center"
                            FontSize="12" Opacity="0.75" Foreground="{DynamicResource FtTextSecondary}" Text="Ready"/>
-                <!-- Shown while a scan is running. The total work is unknown up
-                     front (a full-drive sweep), so it's an indeterminate bar. -->
-                <ProgressBar x:Name="ScanProgressBar" Width="220" Height="5" Margin="12,0,0,0"
+                <!-- Shown while a scan is running: a coloured determinate bar plus
+                     a percentage. Smart scans know the total up front; the
+                     watched-folder scan has nothing to count, so it falls back
+                     to a flowing bar with no percentage. Both keep fixed-size
+                     slots so nothing moves while files are being scanned. -->
+                <ProgressBar x:Name="ScanProgressBar" Width="220" Height="6" Margin="4,0,0,0"
                              IsIndeterminate="True" Visibility="Collapsed"
                              VerticalAlignment="Center"
+                             Foreground="#0078D4" Background="{DynamicResource FtChipBackground}"
                              ToolTip="Searching your drives — this can take a minute on large disks"/>
+                <TextBlock x:Name="ScanPercentText" Width="40" Margin="8,0,0,0"
+                           TextAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed"
+                           FontSize="12" FontWeight="SemiBold"
+                           Foreground="{DynamicResource FtTextPrimary}" Text="0%"/>
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal">
                 <Button x:Name="SelectAllButton" Content="✓  Select all" Padding="12,6"
