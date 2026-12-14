@@ -12,10 +12,8 @@
     <AssemblyName>FileCustodian</AssemblyName>
     <Product>File Custodian</Product>
     <AssemblyTitle>File Custodian</AssemblyTitle>
-    <Version>1.0.0</Version>
-    <!-- "1.0.0a" isn't a valid AssemblyVersion, so it rides along as the
-         informational version shown in file properties. -->
-    <InformationalVersion>1.0.0a</InformationalVersion>
+    <Version>1.1.0</Version>
+    <InformationalVersion>1.1.0</InformationalVersion>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>app.ico</ApplicationIcon>
   </PropertyGroup>

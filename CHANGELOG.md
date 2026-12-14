@@ -3,7 +3,7 @@
 All notable changes to File Custodian are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.1.0] - 2026-12-13
 
 ### Added
 - **App icon**: the folder-and-database shield artwork is now the app icon — embedded in the executable and set on all three windows, so the taskbar, Alt-Tab, and Explorer show it (`530d60c`).
