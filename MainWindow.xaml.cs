@@ -21,6 +21,8 @@ public partial class MainWindow
     private FileCategory? _categoryFilter;
     private List<FileItem>? _pendingDelete;
     private FileItem? _summarizingItem;
+    private CancellationTokenSource? _scanCts;
+    private bool _uiReady;
 
     public MainWindow()
     {
@@ -34,12 +36,44 @@ public partial class MainWindow
         SetupCategoryFilter();
         LoadWatchFolders();
         UpdateThemeButton();
+        ApplyModeUi();
+        _uiReady = true;
         PreviewKeyDown += MainWindow_PreviewKeyDown;
         GridTools.AttachDragSelect(FileGrid);
         GridTools.AttachClickSelection(FileGrid);
         _ = LoadDriveMetersAsync();
         _ = ScanAsync();
     }
+
+    // ---------- Smart / Advanced mode ----------
+
+    private bool SmartMode => _settings.Mode == "smart";
+
+    private void ModeBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        // Ignore the selection made while the XAML was loading.
+        if (!_uiReady) return;
+
+        string mode = ModeBox.SelectedIndex == 1 ? "advanced" : "smart";
+        if (mode == _settings.Mode) return;
+
+        _settings.Mode = mode;
+        AppSettings.Save(_settings);
+        ApplyModeUi();
+        _ = ScanAsync();
+    }
+
+    /// <summary>Smart mode needs no folders, so the folder UI steps aside.</summary>
+    private void ApplyModeUi()
+    {
+        bool smart = SmartMode;
+        ModeBox.SelectedIndex = smart ? 0 : 1;
+        AddFolderButton.Visibility = smart ? Visibility.Collapsed : Visibility.Visible;
+        FolderChipsPanel.Visibility = smart ? Visibility.Collapsed : Visibility.Visible;
+        SmartHint.Visibility = smart ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void CancelScan_Click(object sender, RoutedEventArgs e) => _scanCts?.Cancel();
 
     // ---------- Drive meters ----------
 
@@ -172,9 +206,22 @@ public partial class MainWindow
     private async Task ScanAsync()
     {
         int generation = ++_scanGeneration;
+
+        // A new scan replaces any running one: stop the old scan (otherwise
+        // it keeps chewing through drives for results nobody will show) and
+        // reset its UI. The new scan re-shows what it needs.
+        _scanCts?.Cancel();
+        CancelScanButton.Visibility = Visibility.Collapsed;
+
         RefreshButton.IsEnabled = false;
         StatusText.Text = "Scanning…";
         FileGrid.IsEnabled = false;
+
+        if (SmartMode)
+        {
+            await ScanLargestFilesAsync(generation);
+            return;
+        }
 
         var folders = _watchFolders.ToList();
         var errors = new List<string>();
@@ -238,6 +285,65 @@ public partial class MainWindow
 
         // Drive capacities change as things are deleted — refresh the meters.
         _ = LoadDriveMetersAsync();
+    }
+
+    /// <summary>
+    /// Smart mode: the top files by size across every drive, no folders needed.
+    /// </summary>
+    private async Task ScanLargestFilesAsync(int generation)
+    {
+        CancelScanButton.Visibility = Visibility.Visible;
+        CancelScanButton.IsEnabled = true;
+        StatusText.Text = "Scanning for the largest files…";
+        _scanCts = new CancellationTokenSource();
+
+        IProgress<string> progress = new Progress<string>(msg =>
+        {
+            if (generation == _scanGeneration) StatusText.Text = msg;
+        });
+
+        try
+        {
+            var scanned = await BigFileScanner.ScanAsync(500, progress, _scanCts.Token);
+            if (generation != _scanGeneration) return;
+
+            _items.Clear();
+            ResetSummary();
+            foreach (var item in scanned)
+            {
+                item.PropertyChanged += Item_PropertyChanged;
+                _items.Add(item);
+            }
+
+            _view = CollectionViewSource.GetDefaultView(_items);
+            _view.Filter = FilterItems;
+            _view.SortDescriptions.Clear();
+            _view.SortDescriptions.Add(new SortDescription(nameof(FileItem.SizeBytes), ListSortDirection.Descending));
+            _view.Refresh();
+
+            FileGrid.IsEnabled = true;
+            StatusText.Text = scanned.Count > 0
+                ? $"The {scanned.Count} largest files across your drives — delete here works exactly like Advanced mode."
+                : "No files found outside system areas.";
+            _ = LoadDriveMetersAsync();
+        }
+        catch (OperationCanceledException)
+        {
+            if (generation == _scanGeneration)
+            {
+                FileGrid.IsEnabled = true;
+                StatusText.Text = "Scan cancelled.";
+            }
+        }
+        finally
+        {
+            if (generation == _scanGeneration)
+            {
+                RefreshButton.IsEnabled = true;
+                CancelScanButton.Visibility = Visibility.Collapsed;
+                _scanCts = null;
+            }
+        }
     }
 
     private int _folderSizeGeneration;

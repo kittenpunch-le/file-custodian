@@ -29,10 +29,19 @@
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button x:Name="AddFolderButton" Content="＋  Add folder" Padding="12,6"
+                    <ComboBox x:Name="ModeBox" Width="160" VerticalAlignment="Center"
+                              SelectionChanged="ModeBox_SelectionChanged"
+                              ToolTip="Smart: the largest files anywhere on your drives — no setup. Advanced: your own watched folders.">
+                        <ComboBoxItem Content="Smart mode" IsSelected="True"/>
+                        <ComboBoxItem Content="Advanced mode"/>
+                    </ComboBox>
+                    <Button x:Name="AddFolderButton" Content="＋  Add folder" Padding="12,6" Margin="8,0,0,0"
                             Click="AddFolder_Click" ToolTip="Watch another folder (any drive)"/>
                     <Button x:Name="RefreshButton" Content="⟳  Refresh" Padding="12,6" Margin="8,0,0,0"
                             Click="Refresh_Click"/>
+                    <Button x:Name="CancelScanButton" Content="✕  Cancel scan" Padding="12,6" Margin="8,0,0,0"
+                            Visibility="Collapsed" Click="CancelScan_Click"
+                            ToolTip="Stop the current scan"/>
                     <Button Content="🗑  Recycle Bin" Padding="12,6" Margin="8,0,0,0"
                             Click="RecycleBin_Click" ToolTip="Open the Recycle Bin in File Explorer"/>
                     <Button Content="🧹  Temp files" Padding="12,6" Margin="8,0,0,0"
@@ -43,8 +52,12 @@
                             Click="ThemeToggle_Click" ToolTip="Switch between light and dark mode"/>
                 </StackPanel>
 
-                <!-- Watched folder chips -->
-                <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Disabled"
+                <!-- Watched folder chips (advanced mode) / smart-mode hint -->
+                <TextBlock x:Name="SmartHint" Grid.Column="1" Margin="16,0" VerticalAlignment="Center"
+                           FontSize="12" Opacity="0.75" TextTrimming="CharacterEllipsis"
+                           Visibility="Collapsed" Foreground="{DynamicResource FtTextSecondary}"
+                           Text="Showing the largest files across all your drives — no folders needed. Switch to Advanced mode for your own folders."/>
+                <ScrollViewer x:Name="FolderChipsPanel" Grid.Column="1" VerticalScrollBarVisibility="Disabled"
                               HorizontalScrollBarVisibility="Auto" Margin="16,0"
                               VerticalAlignment="Center">
                     <ItemsControl x:Name="FolderChips">

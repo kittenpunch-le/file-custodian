@@ -15,6 +15,9 @@ public static class AppSettings
         public List<string> Folders { get; set; } = new();
         /// <summary>"system", "light", or "dark".</summary>
         public string Theme { get; set; } = "system";
+        /// <summary>"smart" (largest files anywhere, no setup) or "advanced" (watched folders).
+        /// Older settings files simply default to "smart".</summary>
+        public string Mode { get; set; } = "smart";
     }
 
     public static readonly string FilePath = Path.Combine(
