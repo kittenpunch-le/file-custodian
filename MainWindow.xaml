@@ -49,8 +49,8 @@
                             Click="TempFiles_Click" ToolTip="Browse temporary files (%TEMP% and C:\Windows\Temp)"/>
                     <Button Content="🔍  Space hogs" Padding="12,6" Margin="8,0,0,0"
                             Click="SpaceHogs_Click" ToolTip="Find the folders using up the most space (system folders are skipped)"/>
-                    <Button Content="🧹  Cleanup ideas" Padding="12,6" Margin="8,0,0,0"
-                            Click="Cleanup_Click" ToolTip="Recommendations for files that are likely unnecessary — caches, dumps, build output, duplicates and more"/>
+                    <Button Content="🧹  Cleanup (beta)" Padding="12,6" Margin="8,0,0,0"
+                            Click="Cleanup_Click" ToolTip="Beta — recommendations for files that are likely unnecessary. Requires acknowledging the risks before it opens."/>
                     <Button Content="📈  History" Padding="12,6" Margin="8,0,0,0"
                             Click="History_Click" ToolTip="How your storage has changed between scans — what grew, shrank, and how much you've recovered"/>
                     <Button x:Name="ThemeToggleButton" Content="🌓" Padding="10,6" Margin="8,0,0,0"
@@ -350,6 +350,61 @@
                                 Click="CancelDelete_Click" IsCancel="True"/>
                         <Button x:Name="ConfirmDeleteButton" Content="Move to Recycle Bin" Padding="16,7"
                                 Background="#C42B1C" Foreground="White" Click="ConfirmDelete_Click"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- Beta acknowledgement for the cleanup recommendations (blocks until
+             the user confirms they understand the risks) -->
+        <Grid x:Name="BetaAckOverlay" Grid.RowSpan="4" Visibility="Collapsed" Background="#99000000">
+            <Border Background="{DynamicResource FtOverlayCard}" BorderBrush="{DynamicResource FtOverlayBorder}"
+                    BorderThickness="1" CornerRadius="8"
+                    MaxWidth="600" MaxHeight="620"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Padding="24">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Grid.Row="0" Text="🧹  Cleanup recommendations — beta"
+                               FontSize="20" FontWeight="SemiBold"
+                               Foreground="{DynamicResource FtTextPrimary}"/>
+
+                    <TextBlock Grid.Row="1" Margin="0,10,0,0" TextWrapping="Wrap" FontSize="13" FontWeight="SemiBold"
+                               Foreground="#E8A33D"
+                               Text="⚠  This is an experimental feature. Recommendations are generated automatically and may not be accurate."/>
+
+                    <StackPanel Grid.Row="2" Margin="0,12,0,0">
+                        <TextBlock TextWrapping="Wrap" FontSize="13" Opacity="0.85" Margin="0,0,0,8"
+                                   Foreground="{DynamicResource FtTextPrimary}"
+                                   Text="•  A file listed here may in fact be needed — the scanner judges by name, location and content signatures, not by knowing your workflow. It can also miss things that are unnecessary."/>
+                        <TextBlock TextWrapping="Wrap" FontSize="13" Opacity="0.85" Margin="0,0,0,8"
+                                   Foreground="{DynamicResource FtTextPrimary}"
+                                   Text="•  Removing files carries risk: caches and build output are usually regenerable, but dependencies and some backups are not. Removing the wrong item can break an app or project until you rebuild or reinstall it."/>
+                        <TextBlock TextWrapping="Wrap" FontSize="13" Opacity="0.85" Margin="0,0,0,8"
+                                   Foreground="{DynamicResource FtTextPrimary}"
+                                   Text="•  Duplicate detection is hash-based: identical files are safe to lose one of, but you must decide which copy to keep."/>
+                        <TextBlock TextWrapping="Wrap" FontSize="13" Opacity="0.85"
+                                   Foreground="{DynamicResource FtTextPrimary}"
+                                   Text="•  Nothing is ever permanently deleted — everything goes to the Recycle Bin — but review each item before confirming."/>
+                    </StackPanel>
+
+                    <CheckBox x:Name="BetaAckCheck" Grid.Row="3" Margin="0,14,0,0"
+                              Content="I understand that these recommendations may be inaccurate, and that removing files carries risk."
+                              Checked="BetaAckCheck_Changed" Unchecked="BetaAckCheck_Changed"
+                              Foreground="{DynamicResource FtTextPrimary}"/>
+
+                    <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+                        <Button Content="Cancel" Padding="16,7" Margin="0,0,10,0"
+                                Click="CancelBetaAck_Click" IsCancel="True"/>
+                        <Button x:Name="BetaAckContinueButton" Content="Open cleanup window" Padding="16,7"
+                                IsEnabled="False" Click="BetaAckContinue_Click"/>
                     </StackPanel>
                 </Grid>
             </Border>

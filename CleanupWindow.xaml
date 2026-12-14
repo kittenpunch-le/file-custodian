@@ -4,7 +4,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
         xmlns:local="clr-namespace:FileCustodian"
-        Title="Cleanup recommendations"
+        Title="Cleanup recommendations (beta)"
         Width="1180" Height="700"
         MinWidth="880" MinHeight="520"
         WindowStartupLocation="CenterOwner">
@@ -21,7 +21,7 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <ui:TitleBar Grid.Row="0" Title="Cleanup recommendations"/>
+        <ui:TitleBar Grid.Row="0" Title="Cleanup recommendations (beta)"/>
 
         <!-- Toolbar: what this is, totals, and the scan controls -->
         <ui:Card Grid.Row="1" Margin="12,4,12,8" Padding="12,10">
@@ -32,6 +32,9 @@
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                    <TextBlock Margin="0,0,0,6" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap"
+                               Foreground="#E8A33D"
+                               Text="⚠  Beta — recommendations are generated automatically and may not be accurate. Review every item before removing it."/>
                     <TextBlock Foreground="{DynamicResource FtTextSecondary}" FontSize="12" TextWrapping="Wrap"
                                Text="Potentially unnecessary files — caches, dumps, build output, old installers and more. Low-risk items are pre-selected; anything that merely looks unnecessary waits for your review. Nothing is deleted without confirmation, and everything goes to the Recycle Bin."/>
                     <TextBlock x:Name="TotalsText" Margin="0,6,0,0" FontSize="13" FontWeight="SemiBold"

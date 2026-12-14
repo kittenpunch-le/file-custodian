@@ -267,8 +267,27 @@ public partial class MainWindow
         window.Show();
     }
 
+    /// <summary>
+    /// The cleanup recommendations are a beta feature: the window only opens
+    /// after the user has acknowledged that recommendations may be inaccurate
+    /// and that removing files carries risk.
+    /// </summary>
     private void Cleanup_Click(object sender, RoutedEventArgs e)
     {
+        BetaAckCheck.IsChecked = false;
+        BetaAckContinueButton.IsEnabled = false;
+        BetaAckOverlay.Visibility = Visibility.Visible;
+    }
+
+    private void BetaAckCheck_Changed(object sender, RoutedEventArgs e)
+        => BetaAckContinueButton.IsEnabled = BetaAckCheck.IsChecked == true;
+
+    private void CancelBetaAck_Click(object sender, RoutedEventArgs e)
+        => BetaAckOverlay.Visibility = Visibility.Collapsed;
+
+    private void BetaAckContinue_Click(object sender, RoutedEventArgs e)
+    {
+        BetaAckOverlay.Visibility = Visibility.Collapsed;
         var window = new CleanupWindow { Owner = this };
         window.Show();
     }
