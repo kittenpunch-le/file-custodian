@@ -1,0 +1,72 @@
+# File Custodian
+
+A modern Windows (Fluent/WinUI-style) app built with WPF + WPF-UI (.NET 10) that lists
+the items in your Downloads folder and any extra folders you add, identifies each file by
+type, and lets you delete files **only** after you explicitly confirm.
+
+## Features
+- **Lists items** (files and folders) from your Downloads folder on startup.
+- **Identifies each item**: type category (Image, Video, Audio, Document, Spreadsheet,
+  Presentation, Archive, App/Installer, Code, Font, Other), size, and last-modified date.
+- **Add folders**: "＋ Add folder" lets you watch folders on any drive. The list of
+  watched folders is remembered between runs (saved in `%APPDATA%\FileCustodian\settings.json`;
+  settings from the old "FolderTidy" folder are migrated automatically).
+- **Search/filter** by file name, plus a **category dropdown** (Image, Video, …) to show
+  just one type of file. Sortable columns — the Size column sorts folders by their
+  computed total size.
+- **Select all**: a "✓ Select all" button (or Ctrl+A) toggles selection of everything
+  currently visible, respecting the active search/category filter.
+- **Drag selection**: click and drag across the list to select items with a rubber band,
+  Explorer-style. Hold Ctrl while dragging to add to the current selection.
+- **Quick multi-select**: Ctrl+click toggles a single item, Shift+click selects everything
+  from the last clicked item to the clicked one (ranges follow the active filter).
+- **Auto-size columns**: right-click the list → "Auto-size columns" fits every column
+  to its contents.
+- **Keyboard shortcuts**: `Delete` deletes the selected items (same confirmation flow),
+  `Ctrl+A` selects all visible, `Enter` opens the selected item, `F5` rescans.
+- **Folder sizes**: for each watched folder, File Custodian also computes the total size of
+  every subfolder (shown as a second size value and included in the status bar).
+- **File summary**: select any file and a side panel explains what it is in plain
+  English — type, size, dates, plus file-specific details (image dimensions, text line
+  counts and first line, ZIP contents count, program name/publisher for apps, folder
+  contents count). A "Copy summary" button copies the description. All analysis is local;
+  nothing is uploaded and no file is modified.
+- **Dark mode**: the 🌓/🌙 button switches between light and dark themes (Fluent Mica
+  backdrop); the choice is remembered between runs. Default follows your Windows theme.
+- **Drive space meters**: a strip in the top toolbar shows every fixed/removable drive's
+  fill level — colour-coded bar (green < 75%, amber < 90%, red above), percentage full,
+  and used/total capacity. Hover a meter for used/free detail. Refreshes with F5.
+- **Space hogs**: the 🔍 button scans your drives for the folders using up the most
+  space, ranked largest first. System and critical locations (Windows, Program Files,
+  ProgramData, Recycle Bin, hidden/system folders, junctions) are never entered or
+  counted, and root system files (pagefile etc.) are excluded. Scans run in the
+  background with progress and a Cancel button; double-click a result to open it.
+- **Recycle Bin**: the 🗑 button opens the Windows Recycle Bin so you can restore or
+  permanently clear items that File Custodian moved there.
+- **Temp files**: the 🧹 button opens a Temp Files window listing the items in your user
+  temp folder and `C:\Windows\Temp`, with type, size, date, and the same guarded delete
+  flow (confirmation screen, Recycle Bin only).
+- **Open / Show in Explorer** via double-click or right-click menu.
+- **Safe deletion**: nothing is ever deleted automatically. To delete:
+  1. Tick the checkboxes next to the items you want removed.
+  2. Click **Delete N selected**.
+  3. A confirmation screen shows exactly what will be moved and where it came from.
+     Items that are **too big for the Recycle Bin** (or on a drive without one) are
+     flagged in an amber warning and skipped — they would be deleted permanently,
+     which File Custodian never does.
+  4. Only if you press **Move to Recycle Bin** does anything happen — a progress bar
+     shows each item being moved, and items go to the Recycle Bin, so they can be
+     restored.
+
+## Build & run
+```powershell
+dotnet build -c Release
+dotnet run -c Release
+```
+Executable: `bin\Release\net10.0-windows\FileCustodian.exe`
+
+## Safety notes
+- The app never deletes, modifies, or moves files by itself — the only code path that
+  removes anything is the confirmed delete button, which sends items to the Recycle Bin.
+- If a drive doesn't support the Recycle Bin (some network/USB drives), Windows may
+  remove those items permanently; the confirmation dialog warns you before that happens.

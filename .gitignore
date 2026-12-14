@@ -1,0 +1,12 @@
+# Build artifacts
+bin/
+obj/
+
+# Visual Studio / IDE
+.vs/
+*.user
+*.suo
+
+# OS junk
+Thumbs.db
+Desktop.ini

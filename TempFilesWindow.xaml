@@ -1,0 +1,167 @@
+<ui:FluentWindow x:Class="FileCustodian.TempFilesWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+        Title="Temporary files"
+        Width="980" Height="640"
+        MinWidth="720" MinHeight="460"
+        WindowStartupLocation="CenterOwner">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <ui:TitleBar Grid.Row="0" Title="Temporary files"/>
+
+        <!-- Toolbar -->
+        <ui:Card Grid.Row="1" Margin="12,4,12,8" Padding="12,10">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <TextBlock Grid.Column="0" VerticalAlignment="Center" Foreground="{DynamicResource FtTextSecondary}"
+                           Text="Temporary files from %TEMP% and C:\Windows\Temp — safe to clean, but files currently in use will be skipped."
+                           TextWrapping="Wrap" FontSize="12" Margin="0,0,12,0"/>
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="RefreshButton" Content="⟳  Refresh" Padding="12,6"
+                            Click="Refresh_Click"/>
+                </StackPanel>
+            </Grid>
+        </ui:Card>
+
+        <!-- Temp file list -->
+        <DataGrid x:Name="TempGrid" Grid.Row="2" Margin="12,0"
+                  AutoGenerateColumns="False" IsReadOnly="True"
+                  CanUserAddRows="False" CanUserDeleteRows="False"
+                  HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                  SelectionMode="Extended" SelectionUnit="FullRow"
+                  RowBackground="Transparent" AlternatingRowBackground="Transparent"
+                  Background="Transparent" Foreground="{DynamicResource FtTextPrimary}"
+                  MouseDoubleClick="TempGrid_MouseDoubleClick">
+            <DataGrid.Columns>
+                <DataGridTemplateColumn Header="" Width="44" CanUserSort="False">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Header="" Width="40" CanUserSort="False">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding Emoji}" FontSize="15" HorizontalAlignment="Center"/>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" SortMemberPath="Name"/>
+                <DataGridTextColumn Header="Type" Binding="{Binding TypeLabel}" Width="120" SortMemberPath="TypeLabel"/>
+                <DataGridTextColumn Header="Size" Binding="{Binding SizeText}" Width="90" SortMemberPath="SizeBytes"/>
+                <DataGridTextColumn Header="Modified" Binding="{Binding ModifiedText}" Width="150" SortMemberPath="Modified"/>
+                <DataGridTextColumn Header="From" Binding="{Binding SourceFolder}" Width="210" SortMemberPath="SourceFolder"/>
+            </DataGrid.Columns>
+            <DataGrid.RowStyle>
+                <Style TargetType="DataGridRow">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                            <Setter Property="Background" Value="#1A0078D4"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </DataGrid.RowStyle>
+            <DataGrid.ContextMenu>
+                <ContextMenu>
+                    <MenuItem Header="Open" Click="OpenItem_Click"/>
+                    <MenuItem Header="Show in Explorer" Click="RevealItem_Click"/>
+                    <Separator/>
+                    <MenuItem Header="Auto-size columns" Click="AutoSizeColumns_Click"
+                              ToolTip="Fit every column to its contents"/>
+                    <MenuItem Header="Move selected to Recycle Bin…" Click="DeleteSelected_Click"/>
+                </ContextMenu>
+            </DataGrid.ContextMenu>
+        </DataGrid>
+
+        <!-- Footer -->
+        <Grid Grid.Row="3" Margin="12,8,12,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="StatusText" Grid.Column="0" VerticalAlignment="Center"
+                       FontSize="12" Opacity="0.75" Foreground="{DynamicResource FtTextSecondary}" Text="Scanning…"/>
+            <Button x:Name="DeleteSelectedButton" Grid.Column="1" Padding="14,6" IsEnabled="False"
+                    Click="DeleteSelected_Click"
+                    ToolTip="Moves selected items to the Recycle Bin, after asking you first">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="🗑" Margin="0,0,6,0"/>
+                    <TextBlock x:Name="DeleteButtonText" Text="Move selected to Recycle Bin"/>
+                </StackPanel>
+            </Button>
+        </Grid>
+
+        <!-- Delete confirmation overlay (blocks everything until answered) -->
+        <Grid x:Name="DeleteOverlay" Grid.RowSpan="4" Visibility="Collapsed" Background="#99000000">
+            <Border Background="{DynamicResource FtOverlayCard}" BorderBrush="{DynamicResource FtOverlayBorder}"
+                    BorderThickness="1" CornerRadius="8"
+                    MaxWidth="560" MaxHeight="600"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Padding="24">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Grid.Row="0" Text="Move items to the Recycle Bin?"
+                               FontSize="20" FontWeight="SemiBold"
+                               Foreground="{DynamicResource FtTextPrimary}"/>
+                    <TextBlock x:Name="DeleteSummaryText" Grid.Row="1" Margin="0,10,0,0"
+                               TextWrapping="Wrap" Opacity="0.8"
+                               Foreground="{DynamicResource FtTextPrimary}"
+                               Text="Nothing will be permanently deleted without your confirmation."/>
+
+                    <!-- Shown when some items can't go to the Recycle Bin -->
+                    <TextBlock x:Name="DeleteWarningText" Grid.Row="2" Margin="0,10,0,0"
+                               TextWrapping="Wrap" FontSize="13" FontWeight="SemiBold"
+                               Foreground="#E8A33D" Visibility="Collapsed"/>
+
+                    <Border Grid.Row="3" Margin="0,12,0,0"
+                            BorderBrush="{DynamicResource FtOverlayBorder}" BorderThickness="1" CornerRadius="6"
+                            MaxHeight="280">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="10,8">
+                            <ItemsControl x:Name="DeletePreviewList" Foreground="{DynamicResource FtTextPrimary}"/>
+                        </ScrollViewer>
+                    </Border>
+
+                    <!-- Live progress while items are being moved -->
+                    <StackPanel x:Name="DeleteProgressPanel" Grid.Row="4" Margin="0,14,0,0"
+                                Visibility="Collapsed">
+                        <TextBlock x:Name="DeleteProgressText" FontSize="13"
+                                   Foreground="{DynamicResource FtTextPrimary}"
+                                   TextTrimming="CharacterEllipsis"/>
+                        <ProgressBar x:Name="DeleteProgressBar" Height="6" Margin="0,8,0,0" Minimum="0"/>
+                    </StackPanel>
+
+                    <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+                        <Button x:Name="CancelDeleteButton" Content="Cancel" Padding="16,7" Margin="0,0,10,0"
+                                Click="CancelDelete_Click" IsCancel="True"/>
+                        <Button x:Name="ConfirmDeleteButton" Content="Move to Recycle Bin" Padding="16,7"
+                                Background="#C42B1C" Foreground="White" Click="ConfirmDelete_Click"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</ui:FluentWindow>
