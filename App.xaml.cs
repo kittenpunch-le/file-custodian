@@ -18,6 +18,11 @@ public static class AppSettings
         /// <summary>"smart" (largest files anywhere, no setup) or "advanced" (watched folders).
         /// Older settings files simply default to "smart".</summary>
         public string Mode { get; set; } = "smart";
+        /// <summary>Saved file-grid column widths in pixels, keyed by column name.
+        /// Only columns the user actually resized are stored.</summary>
+        public Dictionary<string, double> ColumnWidths { get; set; } = new();
+        /// <summary>Saved file-grid column order, keyed by column name.</summary>
+        public List<string> ColumnOrder { get; set; } = new();
     }
 
     public static readonly string FilePath = Path.Combine(

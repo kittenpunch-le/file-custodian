@@ -12,8 +12,8 @@ Coded using Qwen4-35B-A3B on local hardware. Available under Apache 2.0.
   projects, media projects, AI model collections, virtual machines and other
   self-contained units — ranked by size, labelled with what they are, with the same
   summaries, selection tools, and guarded deletion as everywhere else. System areas
-  (Windows, Program Files, hidden files, junctions) are skipped, and a Cancel button
-  stops a scan at any time.
+  (Windows, Program Files, hidden files, junctions) are skipped - a Steam install inside Program Files is the one exception, and its
+  games are still detected - and a Cancel button stops a scan at any time.
 - **Advanced mode**: the classic behaviour — list the items in your Downloads folder
   and any folders you add, with chips, search, and category filters.
 The mode is remembered between runs; switch with the dropdown at the top left.
@@ -37,11 +37,15 @@ The mode is remembered between runs; switch with the dropdown at the top left.
   from the last clicked item to the clicked one (ranges follow the active filter).
 - **Auto-size columns**: right-click the list → "Auto-size columns" fits every column
   to its contents.
+- **Column layout is remembered**: resize or drag-reorder columns and they stay where
+  you put them the next time the app opens (saved with your other settings).
 - **Keyboard shortcuts**: `Delete` deletes the selected items (same confirmation flow),
   `Ctrl+A` selects all visible, `Enter` opens the selected item, `F5` rescans.
 - **Folder sizes**: for each watched folder, File Custodian also computes the total size of
   every subfolder (shown as a second size value and included in the status bar).
-- **File summary**: select any file and a side panel explains what it is in plain
+- **File summary**: click any row - it highlights with the accent colour and an edge
+  pill, and the panel header shows the item's name - and a side panel explains what it
+  is in plain
   English — type, size, dates, plus file-specific details (image dimensions, text line
   counts and first line, ZIP contents count, program name/publisher for apps, folder
   contents count). A "Copy summary" button copies the description. All analysis is local;

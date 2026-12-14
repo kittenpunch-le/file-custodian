@@ -134,12 +134,13 @@
                   CanUserAddRows="False" CanUserDeleteRows="False"
                   HeadersVisibility="Column" GridLinesVisibility="Horizontal"
                   SelectionMode="Extended" SelectionUnit="FullRow"
+                  RowStyle="{StaticResource FtDataRowStyle}"
                   RowBackground="Transparent" AlternatingRowBackground="Transparent"
                   Background="Transparent" Foreground="{DynamicResource FtTextPrimary}"
                   SelectionChanged="FileGrid_SelectionChanged"
                   MouseDoubleClick="FileGrid_MouseDoubleClick">
             <DataGrid.Columns>
-                <DataGridTemplateColumn Header="" Width="52" CanUserSort="False">
+                <DataGridTemplateColumn x:Name="CheckboxColumn" Header="" Width="60" CanUserSort="False">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
                             <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
@@ -147,33 +148,19 @@
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
-                <DataGridTemplateColumn Header="" Width="40" CanUserSort="False">
+                <DataGridTemplateColumn x:Name="EmojiColumn" Header="" Width="40" CanUserSort="False">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
                             <TextBlock Text="{Binding Emoji}" FontSize="15" HorizontalAlignment="Center"/>
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
-                <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" SortMemberPath="Name"/>
-                <DataGridTextColumn Header="Type" Binding="{Binding TypeLabel}" Width="120" SortMemberPath="TypeLabel"/>
-                <DataGridTextColumn Header="Size" Binding="{Binding SizeText}" Width="90" SortMemberPath="SortSizeBytes"/>
-                <DataGridTextColumn Header="Modified" Binding="{Binding ModifiedText}" Width="150" SortMemberPath="Modified"/>
-                <DataGridTextColumn Header="Folder" Binding="{Binding SourceFolder}" Width="210" SortMemberPath="SourceFolder"/>
+                <DataGridTextColumn x:Name="NameColumn" Header="Name" Binding="{Binding Name}" Width="*" SortMemberPath="Name"/>
+                <DataGridTextColumn x:Name="TypeColumn" Header="Type" Binding="{Binding TypeLabel}" Width="120" SortMemberPath="TypeLabel"/>
+                <DataGridTextColumn x:Name="SizeColumn" Header="Size" Binding="{Binding SizeText}" Width="90" SortMemberPath="SortSizeBytes"/>
+                <DataGridTextColumn x:Name="ModifiedColumn" Header="Modified" Binding="{Binding ModifiedText}" Width="150" SortMemberPath="Modified"/>
+                <DataGridTextColumn x:Name="FolderColumn" Header="Folder" Binding="{Binding SourceFolder}" Width="210" SortMemberPath="SourceFolder"/>
             </DataGrid.Columns>
-            <DataGrid.RowStyle>
-                <Style TargetType="DataGridRow">
-                    <Style.Triggers>
-                        <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                            <Setter Property="Background" Value="#1A0078D4"/>
-                        </DataTrigger>
-                        <!-- A clicked/selected row lights up too, so it's obvious
-                             what the summary panel is describing. -->
-                        <Trigger Property="IsSelected" Value="True">
-                            <Setter Property="Background" Value="#330078D4"/>
-                        </Trigger>
-                    </Style.Triggers>
-                </Style>
-            </DataGrid.RowStyle>
             <DataGrid.ContextMenu>
                 <ContextMenu>
                     <MenuItem Header="Open" Click="OpenItem_Click"/>
@@ -196,7 +183,10 @@
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
-                    <TextBlock Grid.Row="0" Text="File summary" FontSize="16" FontWeight="SemiBold"
+                    <!-- Shows the selected item's name; falls back to a plain
+                         title when nothing is selected. -->
+                    <TextBlock x:Name="SummaryTitle" Grid.Row="0" Text="File summary"
+                               FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"
                                Foreground="{DynamicResource FtTextPrimary}"/>
                     <TextBlock x:Name="SummaryHeadline" Grid.Row="1" Margin="0,8,0,0"
                                TextWrapping="Wrap" Opacity="0.85" FontSize="13"

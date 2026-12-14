@@ -37,6 +37,8 @@ public partial class MainWindow
         LoadWatchFolders();
         UpdateThemeButton();
         ApplyModeUi();
+        RestoreColumnState();
+        Closing += MainWindow_Closing;
         _uiReady = true;
         PreviewKeyDown += MainWindow_PreviewKeyDown;
         GridTools.AttachDragSelect(FileGrid);
@@ -44,6 +46,72 @@ public partial class MainWindow
         _ = LoadDriveMetersAsync();
         _ = ScanAsync();
     }
+
+    // ---------- Column layout persistence ----------
+
+    /// <summary>
+    /// The file grid's columns with stable persistence keys — keyed through
+    /// the named XAML fields so it never depends on column auto-naming.
+    /// </summary>
+    private List<(string Key, DataGridColumn Column)> ColumnList() => new()
+    {
+        ("checkbox", CheckboxColumn),
+        ("emoji", EmojiColumn),
+        ("name", NameColumn),
+        ("type", TypeColumn),
+        ("size", SizeColumn),
+        ("modified", ModifiedColumn),
+        ("folder", FolderColumn),
+    };
+
+    /// <summary>
+    /// Puts the file grid back the way the user left it: saved column order
+    /// and saved widths. A drag-reorder in WPF changes a column's DisplayIndex
+    /// (not the collection order), so the order is applied through that too.
+    /// Columns added in a future version (not yet in the saved order) keep
+    /// their XAML position at the end.
+    /// </summary>
+    private void RestoreColumnState()
+    {
+        var all = ColumnList();
+
+        foreach (var (key, col) in all)
+            if (_settings.ColumnWidths.TryGetValue(key, out var width) && width > 0)
+                col.Width = new DataGridLength(width);
+
+        if (_settings.ColumnOrder.Count > 0)
+        {
+            var ordered = all
+                .OrderBy(entry =>
+                {
+                    int idx = _settings.ColumnOrder.IndexOf(entry.Key);
+                    return idx < 0 ? int.MaxValue : idx;
+                })
+                .ToList();
+            for (int i = 0; i < ordered.Count; i++)
+                ordered[i].Column.DisplayIndex = i;
+        }
+    }
+
+    /// <summary>Remembers column order and resized widths for the next run.</summary>
+    private void SaveColumnState()
+    {
+        foreach (var (key, col) in ColumnList())
+        {
+            double width = col.Width.IsAbsolute ? col.Width.Value : 0;
+            if (width > 0)
+                _settings.ColumnWidths[key] = width;
+            else
+                _settings.ColumnWidths.Remove(key); // star-sized: window decides
+        }
+        _settings.ColumnOrder = ColumnList()
+            .OrderBy(entry => entry.Column.DisplayIndex)
+            .Select(entry => entry.Key)
+            .ToList();
+        AppSettings.Save(_settings);
+    }
+
+    private void MainWindow_Closing(object? sender, CancelEventArgs e) => SaveColumnState();
 
     // ---------- Smart / Advanced mode ----------
 
@@ -667,6 +735,9 @@ public partial class MainWindow
         int generation = ++_summaryGeneration;
         _summarizingItem = item;
 
+        // The selected item's name heads the summary panel.
+        SummaryTitle.Text = item.Name;
+        SummaryTitle.ToolTip = item.FullPath;
         SummaryHeadline.Text = "Analysing…";
         SummaryDetails.ItemsSource = null;
         CopySummaryButton.IsEnabled = false;
@@ -685,6 +756,8 @@ public partial class MainWindow
         _summaryGeneration++;
         _lastSummaryText = "";
         _summarizingItem = null;
+        SummaryTitle.Text = "File summary";
+        SummaryTitle.ToolTip = null;
         SummaryHeadline.Text = "Select a file in the list to see what it is.";
         SummaryDetails.ItemsSource = null;
         CopySummaryButton.IsEnabled = false;

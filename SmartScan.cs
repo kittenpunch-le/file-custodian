@@ -82,6 +82,7 @@ public static class SmartScanner
     {
         "documents", "downloads", "desktop", "music", "pictures", "videos",
         "projects", "source", "sources", "software", "apps", "games",
+        "steam", // the Steam client folder is a container of games, not an app
     };
 
     // Component folders: folded into their parent, flagged as cleanup candidates.
@@ -150,7 +151,23 @@ public static class SmartScanner
             ct.ThrowIfCancellationRequested();
             try
             {
-                if (ShouldSkip(top, topLevel: true)) continue;
+                if (ShouldSkip(top, topLevel: true))
+                {
+                    // Exception: Steam keeps a whole game library inside
+                    // Program Files — descend into just that folder so the
+                    // games there are still detected.
+                    if (CriticalNames.Contains(top.Name))
+                    {
+                        var steam = Path.Combine(top.FullName, "Steam");
+                        if (Directory.Exists(steam))
+                        {
+                            var steamInfo = Process(new DirectoryInfo(steam),
+                                parentName: null, grandParentName: null, ctx);
+                            roots.Add(steamInfo);
+                        }
+                    }
+                    continue;
+                }
                 var info = Process(top, parentName: null, grandParentName: null, ctx);
                 roots.Add(info);
             }
@@ -284,19 +301,33 @@ public static class SmartScanner
             return;
         }
 
+        // Known containers are never logical roots — descend through them,
+        // even when a registry entry points at them (e.g. the Steam client
+        // folder itself, which holds games rather than being one app).
+        if (ContainerNames.Contains(info.Name))
+        {
+            info.Score = 0;
+            return;
+        }
+
+        // Steam library layout beats the registry: Steam registers its games
+        // as ordinary applications, and a folder inside steamapps\common is
+        // a game first and foremost.
+        if (steamChild)
+        {
+            info.Score = 100;
+            info.Kind = FolderKind.SteamGame;
+            if (ctx.Apps.TryGetValue(Normalize(info.FullPath), out var steamAppName))
+                info.InterestingFiles.Add($"__registered__:{steamAppName}");
+            return;
+        }
+
         // Registered installations beat heuristics.
         if (ctx.Apps.TryGetValue(Normalize(info.FullPath), out var appName))
         {
             info.Score = 100;
             info.Kind = FolderKind.Application;
             info.InterestingFiles.Add($"__registered__:{appName}");
-            return;
-        }
-
-        if (steamChild)
-        {
-            info.Score = 100;
-            info.Kind = FolderKind.SteamGame;
             return;
         }
 
@@ -363,10 +394,6 @@ public static class SmartScanner
         if (images >= 20 && totalFiles > 0 && images * 10 >= totalFiles * 7)
             Bump(20, FolderKind.PhotoCollection);
 
-        // Known containers descend, never report.
-        if (ContainerNames.Contains(info.Name))
-            score = -100;
-
         info.Score = Math.Max(score, 0);
         info.Kind = kind;
     }
@@ -424,11 +451,17 @@ public static class SmartScanner
             .FirstOrDefault(f => f.StartsWith("__registered__:", StringComparison.Ordinal))
             ?.Substring("__registered__:".Length);
 
+        // A Steam game stays "Steam game" even when Steam's registry entry
+        // names it as an application.
+        string kindLabel = dir.Kind == FolderKind.SteamGame
+            ? GetLabel(dir.Kind)
+            : registered is null ? GetLabel(dir.Kind) : $"Application ({registered})";
+
         return new SmartFolder
         {
             Path = dir.FullPath,
             Bytes = dir.TotalBytes,
-            KindLabel = registered is null ? GetLabel(dir.Kind) : $"Application ({registered})",
+            KindLabel = kindLabel,
             Confidence = dir.Score,
             Recommendation = GetRecommendation(dir.Kind),
             CleanupBytes = cleanup,

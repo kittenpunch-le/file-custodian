@@ -43,11 +43,12 @@
                   CanUserAddRows="False" CanUserDeleteRows="False"
                   HeadersVisibility="Column" GridLinesVisibility="Horizontal"
                   SelectionMode="Extended" SelectionUnit="FullRow"
+                  RowStyle="{StaticResource FtDataRowStyle}"
                   RowBackground="Transparent" AlternatingRowBackground="Transparent"
                   Background="Transparent" Foreground="{DynamicResource FtTextPrimary}"
                   MouseDoubleClick="TempGrid_MouseDoubleClick">
             <DataGrid.Columns>
-                <DataGridTemplateColumn Header="" Width="52" CanUserSort="False">
+                <DataGridTemplateColumn Header="" Width="60" CanUserSort="False">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
                             <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
@@ -68,19 +69,6 @@
                 <DataGridTextColumn Header="Modified" Binding="{Binding ModifiedText}" Width="150" SortMemberPath="Modified"/>
                 <DataGridTextColumn Header="From" Binding="{Binding SourceFolder}" Width="210" SortMemberPath="SourceFolder"/>
             </DataGrid.Columns>
-            <DataGrid.RowStyle>
-                <Style TargetType="DataGridRow">
-                    <Style.Triggers>
-                        <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                            <Setter Property="Background" Value="#1A0078D4"/>
-                        </DataTrigger>
-                        <!-- A clicked/selected row lights up too. -->
-                        <Trigger Property="IsSelected" Value="True">
-                            <Setter Property="Background" Value="#330078D4"/>
-                        </Trigger>
-                    </Style.Triggers>
-                </Style>
-            </DataGrid.RowStyle>
             <DataGrid.ContextMenu>
                 <ContextMenu>
                     <MenuItem Header="Open" Click="OpenItem_Click"/>
