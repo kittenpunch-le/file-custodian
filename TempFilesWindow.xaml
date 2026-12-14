@@ -47,7 +47,7 @@
                   Background="Transparent" Foreground="{DynamicResource FtTextPrimary}"
                   MouseDoubleClick="TempGrid_MouseDoubleClick">
             <DataGrid.Columns>
-                <DataGridTemplateColumn Header="" Width="44" CanUserSort="False">
+                <DataGridTemplateColumn Header="" Width="52" CanUserSort="False">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
                             <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
@@ -74,6 +74,10 @@
                         <DataTrigger Binding="{Binding IsSelected}" Value="True">
                             <Setter Property="Background" Value="#1A0078D4"/>
                         </DataTrigger>
+                        <!-- A clicked/selected row lights up too. -->
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter Property="Background" Value="#330078D4"/>
+                        </Trigger>
                     </Style.Triggers>
                 </Style>
             </DataGrid.RowStyle>

@@ -67,7 +67,9 @@ public static class GridTools
 
         s.Pressed = true;
         s.Start = e.GetPosition(s.Grid);
-        s.Grid.CaptureMouse();
+        // Note: no mouse capture here — a plain click must stay a native
+        // DataGrid click (row selection + summary). Capture happens only if
+        // the press turns into an actual drag.
     }
 
     // ---------- Ctrl+click / Shift+click selection ----------
@@ -131,6 +133,7 @@ public static class GridTools
                 return;
 
             s.Dragging = true;
+            if (!s.Grid.IsMouseCaptured) s.Grid.CaptureMouse();
             s.Baseline = RealizedRows(s.Grid)
                 .Where(r => r.Item is FileItem fi && fi.IsSelected)
                 .Select(r => (FileItem)r.Item)
