@@ -20,6 +20,27 @@ public partial class HistoryWindow
         InitializeComponent();
         HistoryGrid.ItemsSource = _rows;
         LoadScans();
+        LoadCleanupActions();
+    }
+
+    /// <summary>Row shape for the cleanup-actions table.</summary>
+    private sealed record CleanupActionView(
+        string WhenText, string Source, int Items, string Files, string BytesText, string Detail);
+
+    private void LoadCleanupActions()
+    {
+        var actions = HistoryStore.GetCleanupActions();
+        CleanupActionsGrid.ItemsSource = actions.Select(a => new CleanupActionView(
+            a.When.ToString("yyyy-MM-dd HH:mm"),
+            a.Source,
+            a.Items,
+            a.Files.ToString("N0"),
+            a.Bytes > 0 ? FileItem.FormatSize(a.Bytes) : "—",
+            a.Detail)).ToList();
+
+        CleanupActionsExpander.Header = actions.Count == 0
+            ? "Cleanup actions — nothing moved through the app yet (moved items are restored from the Recycle Bin)"
+            : $"Cleanup actions ({actions.Count}) — what File Custodian has moved (restore items from the Recycle Bin)";
     }
 
     // ---------- Scan pickers ----------

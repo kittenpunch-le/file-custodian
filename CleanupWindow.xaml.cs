@@ -22,6 +22,8 @@ public partial class CleanupWindow
 {
     private readonly ObservableCollection<CleanupCandidate> _items = new();
     private List<CleanupCandidate>? _pendingDelete;
+    /// <summary>File count from the last confirmation preview (for the action log).</summary>
+    private long _lastPreviewFiles;
     private CancellationTokenSource? _scanCts;
 
     public CleanupWindow()
@@ -169,9 +171,15 @@ public partial class CleanupWindow
         var movable = _pendingDelete;
 
         long totalBytes = movable.Sum(i => i.Bytes);
+        var riskMix = movable
+            .GroupBy(i => i.RiskLabel)
+            .OrderByDescending(g => g.Count())
+            .Select(g => $"{g.Count():N0}× {g.Key}");
         DeleteSummaryText.Text = movable.Count > 0
             ? $"You are about to move {movable.Count} item(s) ({FileItem.FormatSize(totalBytes)}) to the Recycle Bin.\n" +
-              "The recovered space is added to your storage history. Please confirm below."
+              $"Risk mix: {string.Join(", ", riskMix)}.\n" +
+              "Everything movable goes to the Recycle Bin and can be restored from there — " +
+              "File Custodian never deletes permanently. Please confirm below."
             : "None of the selected items can be moved to the Recycle Bin — " +
               "see the warning below. They have not been touched.";
 
@@ -193,9 +201,97 @@ public partial class CleanupWindow
             .Select(i => $"{(i.IsDirectory ? "📁" : "📄")}  {i.Name}   ({i.SizeText})   —   {i.CategoryLabel}")
             .ToList();
 
+        // Consequence preview: file count, owners and the protected/skipped
+        // list. The count walks the trees, so it runs in the background.
+        _lastPreviewFiles = 0;
+        PreviewFilesText.Text = "Counting…";
+        PreviewReclaimText.Text = FileItem.FormatSize(totalBytes);
+        PreviewAppsText.Text = "…";
+        PreviewProtectedText.Text = tooBig.Count == 0
+            ? "None — every selected item can go to the Recycle Bin."
+            : $"{tooBig.Count} item(s) will be skipped (too large for the Recycle Bin): {string.Join(", ", tooBig.Take(3).Select(i => i.Name))}{(tooBig.Count > 3 ? "…" : "")}";
+
+        _ = Task.Run(() =>
+        {
+            long files = 0;
+            bool capped = false;
+            var apps = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var item in movable)
+            {
+                files += CountFiles(item.Path, item.IsDirectory, ref capped);
+                var owner = AppOwnerFor(item.Path);
+                if (owner.Length > 0) apps.Add(owner);
+            }
+            _lastPreviewFiles = files;
+            string appsText = apps.Count == 0
+                ? "No known applications identified from the paths."
+                : string.Join(", ", apps.Take(6)) + (apps.Count > 6 ? $" and {apps.Count - 6} more" : "");
+            Dispatcher.BeginInvoke(() =>
+            {
+                PreviewFilesText.Text = capped ? $"{files:N0}+ files" : $"{files:N0} file(s)";
+                PreviewAppsText.Text = appsText;
+            });
+        });
+
         ConfirmDeleteButton.IsEnabled = movable.Count > 0;
         DeleteProgressPanel.Visibility = Visibility.Collapsed;
         DeleteOverlay.Visibility = Visibility.Visible;
+    }
+
+    private const int FileCountCap = 200_000;
+
+    /// <summary>Counts the files under a path (directories recursively), capped.</summary>
+    private static long CountFiles(string path, bool isDirectory, ref bool capped)
+    {
+        if (!isDirectory) return 1;
+        long count = 0;
+        var stack = new Stack<string>();
+        stack.Push(path);
+        while (stack.Count > 0)
+        {
+            string dir = stack.Pop();
+            string[] entries;
+            try { entries = Directory.GetFileSystemEntries(dir); }
+            catch { continue; }
+            foreach (var entry in entries)
+            {
+                if (count >= FileCountCap) { capped = true; return count; }
+                try
+                {
+                    var attrs = File.GetAttributes(entry);
+                    if ((attrs & FileAttributes.ReparsePoint) != 0) continue;
+                    if ((attrs & FileAttributes.Directory) != 0) stack.Push(entry);
+                    else count++;
+                }
+                catch { /* vanished */ }
+            }
+        }
+        return count;
+    }
+
+    /// <summary>
+    /// Best-effort "which application owns this path": Steam games and
+    /// installed programs under Program Files are the two layouts we can name
+    /// reliably; anything else reports no owner rather than a wrong guess.
+    /// </summary>
+    private static string AppOwnerFor(string path)
+    {
+        int idx = path.IndexOf("\\steamapps\\common\\", StringComparison.OrdinalIgnoreCase);
+        if (idx >= 0)
+        {
+            string name = path[(idx + "\\steamapps\\common\\".Length)..].Split('\\')[0];
+            if (name.Length > 0) return name;
+        }
+        foreach (string root in new[] { "\\Program Files\\", "\\Program Files (x86)\\" })
+        {
+            idx = path.IndexOf(root, StringComparison.OrdinalIgnoreCase);
+            if (idx >= 0)
+            {
+                string name = path[(idx + root.Length)..].Split('\\')[0];
+                if (name.Length > 0) return name;
+            }
+        }
+        return "";
     }
 
     private void CancelDelete_Click(object sender, RoutedEventArgs e)
@@ -265,6 +361,19 @@ public partial class CleanupWindow
         long recovered = succeeded.Sum(i => i.Bytes);
         if (recovered > 0)
             HistoryStore.LogRecovered(recovered, "Cleanup recommendations");
+
+        // Record the operation itself so it can be reviewed (and its items
+        // restored from the Recycle Bin) later.
+        if (succeeded.Count > 0)
+        {
+            string detail = string.Join(", ", succeeded
+                .GroupBy(i => i.CategoryLabel)
+                .OrderByDescending(g => g.Count())
+                .Select(g => g.Key)
+                .Take(3));
+            HistoryStore.LogCleanupAction("Cleanup recommendations", succeeded.Count,
+                _lastPreviewFiles, recovered, detail);
+        }
 
         var moved = succeeded.Count;
         _pendingDelete = null;

@@ -298,6 +298,15 @@ public partial class TempFilesWindow
         if (recovered > 0)
             HistoryStore.LogRecovered(recovered, "Temporary files");
 
+        // Record the operation for the cleanup history (Recycle Bin restore).
+        if (moved > 0)
+        {
+            int folders = succeeded.Count(i => i.IsDirectory);
+            int files = moved - folders;
+            HistoryStore.LogCleanupAction("Temporary files", moved, files, recovered,
+                $"{folders} folder(s), {files} file(s)");
+        }
+
         _pendingDelete = null;
         DeleteProgressBar.Value = targets.Count;
         DeleteProgressPanel.Visibility = Visibility.Collapsed;

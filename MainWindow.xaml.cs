@@ -298,6 +298,18 @@ public partial class MainWindow
         window.Show();
     }
 
+    private void Visualize_Click(object sender, RoutedEventArgs e)
+    {
+        var window = new VisualizationWindow { Owner = this };
+        window.Show();
+    }
+
+    private void Search_Click(object sender, RoutedEventArgs e)
+    {
+        var window = new SearchWindow { Owner = this };
+        window.Show();
+    }
+
     // ---------- Scanning ----------
 
     private int _scanGeneration;
@@ -787,6 +799,15 @@ public partial class MainWindow
         // Feed the storage history: how much space came back through the app.
         if (recovered > 0)
             HistoryStore.LogRecovered(recovered, "Main window");
+
+        // Record the operation for the cleanup history (Recycle Bin restore).
+        if (moved > 0)
+        {
+            int folders = succeeded.Count(i => i.IsDirectory);
+            int files = moved - folders;
+            HistoryStore.LogCleanupAction("Main window", moved, files, recovered,
+                $"{folders} folder(s), {files} file(s)");
+        }
 
         // If the summary panel was showing a deleted item, clear it.
         if (_summarizingItem != null && succeeded.Contains(_summarizingItem))

@@ -53,6 +53,10 @@
                             Click="Cleanup_Click" ToolTip="Beta — recommendations for files that are likely unnecessary. Requires acknowledging the risks before it opens."/>
                     <Button Content="📈  History" Padding="12,6" Margin="8,0,0,0"
                             Click="History_Click" ToolTip="How your storage has changed between scans — what grew, shrank, and how much you've recovered"/>
+                    <Button Content="🗺  Visualize" Padding="12,6" Margin="8,0,0,0"
+                            Click="Visualize_Click" ToolTip="Treemap, directory tree, file-type breakdown and ranked units over one shared scan"/>
+                    <Button Content="🔎  Search" Padding="12,6" Margin="8,0,0,0"
+                            Click="Search_Click" ToolTip="Query your storage: size, age, type, location, classification, risk, duplicates, owning app"/>
                     <Button x:Name="ThemeToggleButton" Content="🌓" Padding="10,6" Margin="8,0,0,0"
                             Click="ThemeToggle_Click" ToolTip="Switch between light and dark mode"/>
                 </StackPanel>

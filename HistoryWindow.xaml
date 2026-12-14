@@ -18,6 +18,7 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
@@ -56,8 +57,31 @@
                        Text="Run a smart scan to start building history — snapshots are saved automatically after every scan."/>
         </ui:Card>
 
+        <!-- Cleanup action history: what was moved, and how to get it back -->
+        <Expander x:Name="CleanupActionsExpander" Grid.Row="3" Margin="12,0,12,8"
+                  Header="Cleanup actions — what File Custodian has moved (restore items from the Recycle Bin)"
+                  Foreground="{DynamicResource FtTextPrimary}">
+            <DataGrid x:Name="CleanupActionsGrid" MaxHeight="180" Margin="0,6,0,0"
+                      AutoGenerateColumns="False" IsReadOnly="True"
+                      CanUserAddRows="False" CanUserDeleteRows="False"
+                      HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                      SelectionMode="Single"
+                      RowStyle="{StaticResource FtDataRowStyle}"
+                      RowBackground="Transparent" AlternatingRowBackground="Transparent"
+                      Background="Transparent" Foreground="{DynamicResource FtTextPrimary}">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="When" Binding="{Binding WhenText}" Width="140"/>
+                    <DataGridTextColumn Header="Where" Binding="{Binding Source}" Width="170"/>
+                    <DataGridTextColumn Header="Items" Binding="{Binding Items}" Width="70"/>
+                    <DataGridTextColumn Header="Files" Binding="{Binding Files}" Width="80"/>
+                    <DataGridTextColumn Header="Reclaimed" Binding="{Binding BytesText}" Width="90"/>
+                    <DataGridTextColumn Header="Detail" Binding="{Binding Detail}" Width="*"/>
+                </DataGrid.Columns>
+            </DataGrid>
+        </Expander>
+
         <!-- Growth table -->
-        <DataGrid x:Name="HistoryGrid" Grid.Row="3" Margin="12,0"
+        <DataGrid x:Name="HistoryGrid" Grid.Row="4" Margin="12,0"
                   AutoGenerateColumns="False" IsReadOnly="True"
                   CanUserAddRows="False" CanUserDeleteRows="False"
                   HeadersVisibility="Column" GridLinesVisibility="Horizontal"
@@ -91,7 +115,7 @@
         </DataGrid>
 
         <!-- Footer -->
-        <Grid Grid.Row="4" Margin="12,8,12,12">
+        <Grid Grid.Row="5" Margin="12,8,12,12">
             <TextBlock x:Name="StatusText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                        FontSize="12" Opacity="0.75" Foreground="{DynamicResource FtTextSecondary}" Text=""/>
         </Grid>

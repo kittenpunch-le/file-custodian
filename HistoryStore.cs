@@ -81,6 +81,15 @@ public static class HistoryStore
                 Bytes INTEGER NOT NULL,
                 Source TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS CleanupActions (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                At TEXT NOT NULL,
+                Source TEXT NOT NULL,
+                Items INTEGER NOT NULL,
+                Files INTEGER NOT NULL DEFAULT 0,
+                Bytes INTEGER NOT NULL,
+                Detail TEXT NOT NULL DEFAULT ''
+            );
             """;
         cmd.ExecuteNonQuery();
         return conn;
@@ -317,6 +326,74 @@ public static class HistoryStore
         }
         catch { _broken = true; }
         return (0, null);
+    }
+
+    /// <summary>One past cleanup operation — what was moved to the Recycle Bin, and when.</summary>
+    public sealed record CleanupActionRow(
+        long Id, DateTime When, string Source, int Items, long Files, long Bytes, string Detail);
+
+    /// <summary>
+    /// Records a cleanup operation so the user can see later what was moved
+    /// and restore it from the Recycle Bin. <paramref name="detail"/> carries
+    /// a short human summary (categories / owners involved).
+    /// </summary>
+    public static void LogCleanupAction(string source, int items, long files, long bytes, string detail)
+    {
+        if (_broken) return;
+        try
+        {
+            lock (Gate)
+            {
+                using var conn = Open();
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = """
+                    INSERT INTO CleanupActions (At, Source, Items, Files, Bytes, Detail)
+                    VALUES (@t, @s, @i, @f, @b, @d)
+                    """;
+                cmd.Parameters.AddWithValue("@t", DateTime.Now.ToString("o"));
+                cmd.Parameters.AddWithValue("@s", source);
+                cmd.Parameters.AddWithValue("@i", items);
+                cmd.Parameters.AddWithValue("@f", files);
+                cmd.Parameters.AddWithValue("@b", bytes);
+                cmd.Parameters.AddWithValue("@d", detail);
+                cmd.ExecuteNonQuery();
+            }
+        }
+        catch { _broken = true; }
+    }
+
+    /// <summary>Past cleanup operations, newest first.</summary>
+    public static List<CleanupActionRow> GetCleanupActions(int limit = 50)
+    {
+        var list = new List<CleanupActionRow>();
+        if (_broken) return list;
+        try
+        {
+            lock (Gate)
+            {
+                using var conn = Open();
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = """
+                    SELECT Id, At, Source, Items, Files, Bytes, Detail
+                    FROM CleanupActions ORDER BY Id DESC LIMIT @lim
+                    """;
+                cmd.Parameters.AddWithValue("@lim", limit);
+                using var reader = cmd.ExecuteReader();
+                while (reader.Read())
+                {
+                    list.Add(new CleanupActionRow(
+                        reader.GetInt64(0),
+                        DateTime.TryParse(reader.GetString(1), out var d) ? d : DateTime.MinValue,
+                        reader.GetString(2),
+                        reader.GetInt32(3),
+                        reader.GetInt64(4),
+                        reader.GetInt64(5),
+                        reader.GetString(6)));
+                }
+            }
+        }
+        catch { _broken = true; }
+        return list;
     }
 
     /// <summary>True when history is usable (database not corrupt).</summary>
