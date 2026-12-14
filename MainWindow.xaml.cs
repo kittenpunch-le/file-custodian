@@ -284,6 +284,9 @@ public partial class MainWindow
         RefreshButton.IsEnabled = false;
         StatusText.Text = "Scanning…";
         ScanProgressBar.Visibility = Visibility.Visible;
+        // Smart scans report real overall progress; the watched-folder scan
+        // has nothing to count, so it keeps the flowing bar.
+        ScanProgressBar.IsIndeterminate = !SmartMode;
         FileGrid.IsEnabled = false;
 
         if (SmartMode)
@@ -369,9 +372,18 @@ public partial class MainWindow
         StatusText.Text = "Scanning for the biggest apps, games and projects…";
         _scanCts = new CancellationTokenSource();
 
-        IProgress<string> progress = new Progress<string>(msg =>
+        // Smart scans know how many top-level areas there are in total, so the
+        // bar shows a real percentage of the whole sweep.
+        ScanProgressBar.IsIndeterminate = false;
+        ScanProgressBar.Maximum = 1;
+        ScanProgressBar.Value = 0;
+
+        IProgress<ScanProgress> progress = new Progress<ScanProgress>(p =>
         {
-            if (generation == _scanGeneration) StatusText.Text = msg;
+            if (generation != _scanGeneration) return;
+            StatusText.Text = p.Text;
+            ScanProgressBar.Maximum = p.Total;
+            ScanProgressBar.Value = p.Done;
         });
 
         try
@@ -414,6 +426,7 @@ public partial class MainWindow
             StatusText.Text = added > 0
                 ? $"Found {added} logical storage unit(s) across your drives ({result.DirectoriesScanned:N0} folders analysed) — the same guarded tools work here."
                 : "No logical units found outside system areas.";
+            ScanProgressBar.Value = ScanProgressBar.Maximum; // finish at 100% before hiding
             _ = LoadDriveMetersAsync();
         }
         catch (OperationCanceledException)

@@ -64,13 +64,14 @@ public partial class SpaceHogsWindow
         StatusText.Text = "Scanning…";
 
         // Progress<T> posts back on this window's UI thread automatically.
+        IProgress<ScanProgress> smartProgress = new Progress<ScanProgress>(p => ProgressText.Text = p.Text);
         IProgress<string> progress = new Progress<string>(msg => ProgressText.Text = msg);
 
         try
         {
             if (SmartMode)
             {
-                var result = await SmartScanner.ScanAsync(progress, _cts.Token);
+                var result = await SmartScanner.ScanAsync(smartProgress, _cts.Token);
                 foreach (var folder in result.Folders.Take(200))
                 {
                     _rows.Add(new ScanRow

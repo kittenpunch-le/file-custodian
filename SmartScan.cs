@@ -48,6 +48,13 @@ public sealed class SmartScanResult
 }
 
 /// <summary>
+/// One progress update for a scan: overall completion plus a status line.
+/// The scan counts top-level folders ("areas") as its units, so the bar can
+/// show a real percentage even though the total file count is unknown up front.
+/// </summary>
+public sealed record ScanProgress(int Done, int Total, string Text);
+
+/// <summary>
 /// Detects logical storage units — installed applications, games, projects,
 /// model collections — instead of just ranking raw directories by size.
 ///
@@ -131,24 +138,37 @@ public static class SmartScanner
 
     // ---------- Public API ----------
 
-    public static Task<SmartScanResult> ScanAsync(IProgress<string> progress, CancellationToken ct) =>
+    public static Task<SmartScanResult> ScanAsync(IProgress<ScanProgress> progress, CancellationToken ct) =>
         Task.Run(() => ScanDrives(progress, ct));
 
     /// <summary>Scans a single root folder (drive root, or any folder for testing).</summary>
-    public static SmartScanResult ScanFolder(DirectoryInfo root, IProgress<string> progress, CancellationToken ct)
+    public static SmartScanResult ScanFolder(DirectoryInfo root, IProgress<ScanProgress> progress, CancellationToken ct)
     {
         var result = new SmartScanResult();
         var apps = LoadInstalledApps();
-        var ctx = new ScanContext(progress, ct, apps, result);
 
         DirectoryInfo[] tops;
         try { tops = root.GetDirectories(); }
         catch { tops = Array.Empty<DirectoryInfo>(); }
 
+        var ctx = new ScanContext(progress, ct, apps, result) { Total = Math.Max(tops.Length, 1) };
+        ScanTops(tops, ctx);
+
+        result.DirectoriesScanned = ctx.Dirs;
+        result.Folders.Sort((a, b) => b.Bytes.CompareTo(a.Bytes));
+        return result;
+    }
+
+    /// <summary>
+    /// Processes one level of top-level folders. Each folder counts as one unit
+    /// of overall progress — scanned or skipped — so the bar always reaches 100%.
+    /// </summary>
+    private static void ScanTops(DirectoryInfo[] tops, ScanContext ctx)
+    {
         var roots = new List<DirInfo>();
         foreach (var top in tops)
         {
-            ct.ThrowIfCancellationRequested();
+            ctx.Ct.ThrowIfCancellationRequested();
             try
             {
                 if (ShouldSkip(top, topLevel: true))
@@ -173,35 +193,53 @@ public static class SmartScanner
             }
             catch (OperationCanceledException) { throw; }
             catch { /* unreadable */ }
+            finally { ctx.UnitDone(); }
         }
 
         foreach (var root2 in roots)
-            Collect(root2, result.Folders);
-
-        result.DirectoriesScanned = ctx.Dirs;
-        result.Folders.Sort((a, b) => b.Bytes.CompareTo(a.Bytes));
-        return result;
+            Collect(root2, ctx.Result.Folders);
     }
 
-    private static SmartScanResult ScanDrives(IProgress<string> progress, CancellationToken ct)
+    private static SmartScanResult ScanDrives(IProgress<ScanProgress> progress, CancellationToken ct)
     {
         var combined = new SmartScanResult();
-        foreach (var drive in DriveInfo.GetDrives())
+        var apps = LoadInstalledApps();
+
+        var drives = DriveInfo.GetDrives()
+            .Where(d => d.IsReady && d.DriveType is DriveType.Fixed or DriveType.Removable)
+            .ToList();
+
+        // Pre-count the work so the UI can show honest overall progress: one
+        // unit = one top-level folder, and every drive's top level is known
+        // after a single (cheap) directory listing.
+        int total = 0;
+        foreach (var drive in drives)
+        {
+            try { total += drive.RootDirectory.GetDirectories().Length; }
+            catch { /* unreadable root */ }
+        }
+        if (total == 0) total = 1;
+
+        var ctx = new ScanContext(progress, ct, apps, combined) { Total = total };
+
+        foreach (var drive in drives)
         {
             ct.ThrowIfCancellationRequested();
             try
             {
-                if (!drive.IsReady) continue;
-                if (drive.DriveType is not (DriveType.Fixed or DriveType.Removable)) continue;
-                progress.Report($"Scanning {drive.Name} {(string.IsNullOrEmpty(drive.VolumeLabel) ? "" : drive.VolumeLabel)}…");
-                var single = ScanFolder(drive.RootDirectory, progress, ct);
-                combined.Folders.AddRange(single.Folders);
-                combined.DirectoriesScanned += single.DirectoriesScanned;
-                combined.Errors.AddRange(single.Errors);
+                progress.Report(new ScanProgress(Math.Min(ctx.Done, total), total,
+                    $"Scanning {drive.Name} {(string.IsNullOrEmpty(drive.VolumeLabel) ? "" : drive.VolumeLabel)}…"));
+
+                DirectoryInfo[] tops;
+                try { tops = drive.RootDirectory.GetDirectories(); }
+                catch { tops = Array.Empty<DirectoryInfo>(); }
+                ScanTops(tops, ctx);
             }
             catch (OperationCanceledException) { throw; }
             catch (Exception ex) { combined.Errors.Add($"{drive.Name}: {ex.Message}"); }
         }
+
+        combined.DirectoriesScanned = ctx.Dirs;
         combined.Folders.Sort((a, b) => b.Bytes.CompareTo(a.Bytes));
         return combined;
     }
@@ -574,7 +612,7 @@ public static class SmartScanner
 
     private sealed class ScanContext
     {
-        private readonly IProgress<string> _progress;
+        private readonly IProgress<ScanProgress> _progress;
         private readonly DateTime _start = DateTime.UtcNow;
         private DateTime _lastReport = DateTime.MinValue;
 
@@ -583,7 +621,11 @@ public static class SmartScanner
         public SmartScanResult Result { get; }
         public long Dirs;
 
-        public ScanContext(IProgress<string> progress, CancellationToken ct,
+        /// <summary>Overall progress: areas finished out of areas in the whole scan.</summary>
+        public int Total { get; set; } = 1;
+        public int Done;
+
+        public ScanContext(IProgress<ScanProgress> progress, CancellationToken ct,
                            Dictionary<string, string> apps, SmartScanResult result)
         {
             _progress = progress;
@@ -592,11 +634,22 @@ public static class SmartScanner
             Result = result;
         }
 
-        public void ReportIfDue(string path)
+        /// <summary>Counts one finished top-level area and reports progress.</summary>
+        public void UnitDone()
         {
-            if ((DateTime.UtcNow - _lastReport).TotalMilliseconds < ProgressIntervalMs) return;
+            Done++;
+            _lastReport = DateTime.MinValue; // a finished area shows up right away
+            ReportIfDue(null);
+        }
+
+        public void ReportIfDue(string? path)
+        {
+            if (path != null && (DateTime.UtcNow - _lastReport).TotalMilliseconds < ProgressIntervalMs) return;
             _lastReport = DateTime.UtcNow;
-            _progress.Report($"{path}   ({Dirs:N0} folders scanned)");
+            string text = path is null
+                ? $"{Math.Min(Done, Total):N0} of {Total:N0} areas scanned ({Dirs:N0} folders)"
+                : $"{path}   ({Dirs:N0} folders scanned)";
+            _progress.Report(new ScanProgress(Math.Min(Done, Total), Total, text));
         }
     }
 }
