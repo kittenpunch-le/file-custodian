@@ -95,6 +95,8 @@
                 <DataGrid.ContextMenu>
                     <ContextMenu>
                         <MenuItem Header="Show in Explorer" Click="RevealItem_Click"/>
+                        <MenuItem Header="Always ignore" Click="IgnoreItem_Click"
+                                  ToolTip="Never recommend this again (undo in Settings)"/>
                         <Separator/>
                         <MenuItem Header="Move selected to Recycle Bin…" Click="DeleteSelected_Click"/>
                     </ContextMenu>

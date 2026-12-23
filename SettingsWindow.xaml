@@ -1,0 +1,58 @@
+<ui:FluentWindow x:Class="FileCustodian.SettingsWindow"
+        Icon="app.ico"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+        Title="Settings"
+        Width="680" Height="600"
+        WindowStartupLocation="CenterOwner">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <ui:TitleBar Grid.Row="0" Title="Settings"/>
+
+        <ui:Card Grid.Row="1" Margin="12,4,12,8" Padding="14">
+            <StackPanel>
+                <TextBlock Text="Scheduled scan" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource FtTextPrimary}"/>
+                <TextBlock Margin="0,4,0,10" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource FtTextSecondary}"
+                           Text="Windows runs a scan in the background, adds it to the storage history and warns you when a drive is low or will be full within two weeks. It never deletes anything."/>
+                <WrapPanel>
+                    <TextBlock Text="Run a scan" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource FtTextPrimary}"/>
+                    <ComboBox x:Name="ScheduleBox" Width="130" SelectionChanged="ScheduleBox_SelectionChanged">
+                        <ComboBoxItem Content="Never" Tag="off"/>
+                        <ComboBoxItem Content="Every day" Tag="daily"/>
+                        <ComboBoxItem Content="Every week" Tag="weekly"/>
+                    </ComboBox>
+                    <TextBlock Text="Warn below" VerticalAlignment="Center" Margin="20,0,8,0" Foreground="{DynamicResource FtTextPrimary}"/>
+                    <ComboBox x:Name="ThresholdBox" Width="120" SelectionChanged="ThresholdBox_SelectionChanged"/>
+                </WrapPanel>
+                <TextBlock x:Name="ScheduleStatus" Margin="0,8,0,0" FontSize="12" TextWrapping="Wrap"
+                           Foreground="{DynamicResource FtTextSecondary}"/>
+            </StackPanel>
+        </ui:Card>
+
+        <Border Grid.Row="2" Margin="12,0" Padding="14" CornerRadius="6" BorderThickness="1"
+                BorderBrush="{DynamicResource FtOverlayBorder}">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="Ignored items" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource FtTextPrimary}"/>
+                <TextBlock DockPanel.Dock="Top" Margin="0,4,0,10" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource FtTextSecondary}"
+                           Text="These, and everything inside them, are left out of the lists and never recommended for cleanup. Right-click any item and choose “Always ignore” to add it here."/>
+                <WrapPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                    <Button Content="＋  Add folder" Padding="12,6" Margin="0,0,8,0" Click="AddFolder_Click"/>
+                    <Button x:Name="RemoveButton" Content="Stop ignoring" Padding="12,6" IsEnabled="False"
+                            Click="Remove_Click"/>
+                </WrapPanel>
+                <ListBox x:Name="IgnoredList" SelectionMode="Extended" Background="Transparent"
+                         Foreground="{DynamicResource FtTextPrimary}" SelectionChanged="IgnoredList_SelectionChanged"/>
+            </DockPanel>
+        </Border>
+
+        <Button Grid.Row="3" Content="Close" Padding="20,7" Margin="12" HorizontalAlignment="Right" IsCancel="True"/>
+    </Grid>
+</ui:FluentWindow>

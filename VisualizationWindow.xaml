@@ -9,6 +9,19 @@
         MinWidth="980" MinHeight="600"
         WindowStartupLocation="CenterOwner">
 
+    <Window.Resources>
+        <!-- Shared by the tree, the tiles and the table; code reads the row it was opened on. -->
+        <ContextMenu x:Key="NodeMenu">
+            <MenuItem Header="Show in Explorer" Click="Reveal_Click"/>
+            <MenuItem Header="Uninstall…" Click="Uninstall_Click"
+                      ToolTip="Start the program's own uninstaller (or Steam's, for games)"/>
+            <MenuItem Header="Always ignore" Click="Ignore_Click"
+                      ToolTip="Never list or recommend this again (undo in Settings)"/>
+            <Separator/>
+            <MenuItem Header="Move to Recycle Bin…" Click="Delete_Click"/>
+        </ContextMenu>
+    </Window.Resources>
+
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -37,7 +50,7 @@
                     </TreeView.ItemContainerStyle>
                     <TreeView.ItemTemplate>
                         <HierarchicalDataTemplate ItemsSource="{Binding Children}">
-                            <Grid>
+                            <Grid Background="Transparent" ContextMenu="{StaticResource NodeMenu}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
@@ -71,7 +84,7 @@
                                     ToolTip="Go up one level"/>
                             <TextBlock x:Name="TreemapPathText" VerticalAlignment="Center" FontSize="12"
                                        Foreground="{DynamicResource FtTextSecondary}"
-                                       Text="All logical units — double-click a tile to look inside it"/>
+                                       Text="All logical units — double-click a tile to look inside it, Ctrl+click to select"/>
                         </StackPanel>
                         <Border Grid.Row="1" BorderBrush="{DynamicResource FtOverlayBorder}" BorderThickness="1" CornerRadius="6">
                             <Canvas x:Name="TreemapCanvas" ClipToBounds="True" SizeChanged="TreemapCanvas_SizeChanged"/>
@@ -114,7 +127,7 @@
                               AutoGenerateColumns="False" IsReadOnly="True"
                               CanUserAddRows="False" CanUserDeleteRows="False"
                               HeadersVisibility="Column" GridLinesVisibility="Horizontal"
-                              SelectionMode="Single"
+                              SelectionMode="Single" ContextMenu="{StaticResource NodeMenu}"
                               RowStyle="{StaticResource FtDataRowStyle}"
                               RowBackground="Transparent" AlternatingRowBackground="Transparent"
                               Background="Transparent" Foreground="{DynamicResource FtTextPrimary}">
@@ -142,6 +155,9 @@
                 <ProgressBar x:Name="BuildBar" Width="160" Height="6" Margin="0,0,10,0"
                              IsIndeterminate="True" VerticalAlignment="Center" Visibility="Collapsed"
                              Foreground="#CFE8FF" Background="{DynamicResource FtChipBackground}"/>
+                <Button x:Name="DeleteTilesButton" Content="Move selected to Recycle Bin" Padding="12,6" Margin="0,0,8,0"
+                        IsEnabled="False" Click="DeleteTiles_Click"
+                        ToolTip="Ctrl+click treemap tiles to select them"/>
                 <Button x:Name="RebuildButton" Content="⟳  Re-scan" Padding="12,6" Click="Rebuild_Click"
                         ToolTip="Discard the cached index and scan again"/>
             </StackPanel>

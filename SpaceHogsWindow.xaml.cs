@@ -72,7 +72,7 @@ public partial class SpaceHogsWindow
             if (SmartMode)
             {
                 var result = await SmartScanner.ScanAsync(smartProgress, _cts.Token);
-                foreach (var folder in result.Folders.Take(200))
+                foreach (var folder in result.Folders.Where(f => !Exclusions.IsIgnored(f.Path)).Take(200))
                 {
                     _rows.Add(new ScanRow
                     {
@@ -85,7 +85,7 @@ public partial class SpaceHogsWindow
                 }
                 StatusText.Text =
                     $"Smart scan: {result.DirectoriesScanned:N0} folders analysed — " +
-                    $"{Math.Min(200, result.Folders.Count)} logical unit(s) found" +
+                    $"{_rows.Count} logical unit(s) found" +
                     (result.Errors.Count > 0
                         ? $". Some drives could not be read: {string.Join("  |  ", result.Errors)}"
                         : ".");
@@ -94,6 +94,7 @@ public partial class SpaceHogsWindow
             {
                 var result = await DiskScanner.ScanAsync(progress, _cts.Token);
                 foreach (var candidate in result.Candidates
+                             .Where(c => !Exclusions.IsIgnored(c.Path))
                              .OrderByDescending(c => c.Bytes)
                              .Take(200))
                 {
@@ -101,7 +102,7 @@ public partial class SpaceHogsWindow
                 }
                 StatusText.Text =
                     $"Scanned {result.DirectoriesScanned:N0} folders — showing the " +
-                    $"{Math.Min(200, result.Candidates.Count)} largest" +
+                    $"{_rows.Count} largest" +
                     (result.Errors.Count > 0
                         ? $". Some drives could not be read: {string.Join("  |  ", result.Errors)}"
                         : ".");
@@ -187,6 +188,11 @@ public partial class SpaceHogsWindow
     private void RevealItem_Click(object sender, RoutedEventArgs e)
     {
         if (ResultsGrid.SelectedItem is ScanRow row) Reveal(row.FolderPath);
+    }
+
+    private void UninstallItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (ResultsGrid.SelectedItem is ScanRow row) ShellActions.Uninstall(this, row.FolderPath);
     }
 
     private static void Reveal(string path)

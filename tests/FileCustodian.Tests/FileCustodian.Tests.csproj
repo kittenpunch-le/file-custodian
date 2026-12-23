@@ -7,17 +7,39 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>
+    <!-- The app is Windows-only; the tests only call the portable parts. -->
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.1" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="../../AppSettings.cs" Link="App/AppSettings.cs" />
+    <Compile Include="../../Catalog.cs" Link="App/Catalog.cs" />
     <Compile Include="../../CleanupRules.cs" Link="App/CleanupRules.cs" />
+    <Compile Include="../../CleanupService.cs" Link="App/CleanupService.cs" />
+    <Compile Include="../../DuplicateFinder.cs" Link="App/DuplicateFinder.cs" />
+    <Compile Include="../../Exclusions.cs" Link="App/Exclusions.cs" />
+    <Compile Include="../../Exporter.cs" Link="App/Exporter.cs" />
+    <Compile Include="../../FileItem.cs" Link="App/FileItem.cs" />
+    <Compile Include="../../FolderSizer.cs" Link="App/FolderSizer.cs" />
+    <Compile Include="../../HistoryStore.cs" Link="App/HistoryStore.cs" />
+    <Compile Include="../../IndexCache.cs" Link="App/IndexCache.cs" />
+    <Compile Include="../../InstalledApps.cs" Link="App/InstalledApps.cs" />
+    <Compile Include="../../KnownFolders.cs" Link="App/KnownFolders.cs" />
     <Compile Include="../../PathRules.cs" Link="App/PathRules.cs" />
+    <Compile Include="../../ProtectedPaths.cs" Link="App/ProtectedPaths.cs" />
+    <Compile Include="../../RecycleBin.cs" Link="App/RecycleBin.cs" />
+    <Compile Include="../../RecycleBinStore.cs" Link="App/RecycleBinStore.cs" />
+    <Compile Include="../../SearchMatcher.cs" Link="App/SearchMatcher.cs" />
+    <Compile Include="../../SmartScan.cs" Link="App/SmartScan.cs" />
+    <Compile Include="../../SpaceForecast.cs" Link="App/SpaceForecast.cs" />
+    <Compile Include="../../StorageIndex.cs" Link="App/StorageIndex.cs" />
   </ItemGroup>
 
 </Project>

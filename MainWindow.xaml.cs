@@ -5,7 +5,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using Microsoft.Win32;
-using Microsoft.VisualBasic.FileIO;
 using System.Windows.Data;
 using Wpf.Ui.Appearance;
 
@@ -442,7 +441,7 @@ public partial class MainWindow
             ResetSummary();
 
             int added = 0;
-            foreach (var folder in result.Folders.Take(500))
+            foreach (var folder in result.Folders.Where(f => !Exclusions.IsIgnored(f.Path)).Take(500))
             {
                 try
                 {
@@ -480,13 +479,7 @@ public partial class MainWindow
             // Save this scan as a storage-history snapshot (lightweight: one
             // row per logical unit, plus drive free space). Runs in the
             // background so the results appear immediately.
-            var snapshot = result.Folders
-                .Select(f => new SnapshotEntry(
-                    f.Path,
-                    Path.GetFileName(f.Path.TrimEnd('\\', '/')),
-                    f.KindLabel,
-                    f.Bytes))
-                .ToList();
+            var snapshot = result.Folders.Select(SnapshotEntry.From).ToList();
             _ = Task.Run(() => HistoryStore.RecordScan(snapshot));
         }
         catch (OperationCanceledException)
@@ -543,6 +536,7 @@ public partial class MainWindow
     private bool FilterItems(object obj)
     {
         if (obj is not FileItem item) return false;
+        if (Exclusions.IsIgnored(item.FullPath)) return false;
         if (_categoryFilter is FileCategory category && item.Category != category) return false;
         if (string.IsNullOrWhiteSpace(_filter)) return true;
         return item.Name.Contains(_filter, StringComparison.OrdinalIgnoreCase);
@@ -744,47 +738,8 @@ public partial class MainWindow
                 : $"Moving {p.Done + 1} of {targets.Count}: {p.Name}";
         });
 
-        var (succeeded, failed, recovered) = await Task.Run(() =>
-        {
-            var ok = new List<FileItem>();
-            var bad = 0;
-            long recoveredBytes = 0;
-            foreach (var item in targets)
-            {
-                progress.Report((ok.Count + bad, item.Name));
-
-                // Measure before deleting: a folder whose size was still
-                // unknown ("…" in the grid) would otherwise contribute zero
-                // to the storage-history total.
-                long size = item.SizeBytes;
-                if (item.IsDirectory)
-                {
-                    size = item.FolderSizeBytes ?? 0;
-                    if (item.FolderSizeBytes is null)
-                    {
-                        try { size = FolderSizer.Collect(item.FullPath); }
-                        catch { size = 0; }
-                    }
-                }
-
-                try
-                {
-                    if (item.IsDirectory)
-                        FileSystem.DeleteDirectory(item.FullPath,
-                            UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
-                    else
-                        FileSystem.DeleteFile(item.FullPath,
-                            UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
-                    ok.Add(item);
-                    recoveredBytes += size;
-                }
-                catch
-                {
-                    bad++;
-                }
-            }
-            return (ok, bad, recoveredBytes);
-        });
+        var (succeeded, failed, _) = await Task.Run(() =>
+            CleanupService.Move(targets, "Main window", CleanupService.DescribeCounts, progress));
 
         // Only remove items that were actually moved; failures stay visible.
         foreach (var item in succeeded)
@@ -794,19 +749,6 @@ public partial class MainWindow
         }
 
         var moved = succeeded.Count;
-
-        // Feed the storage history: how much space came back through the app.
-        if (recovered > 0)
-            HistoryStore.LogRecovered(recovered, "Main window");
-
-        // Record the operation for the cleanup history (Recycle Bin restore).
-        if (moved > 0)
-        {
-            int folders = succeeded.Count(i => i.IsDirectory);
-            int files = moved - folders;
-            HistoryStore.LogCleanupAction("Main window", moved, files, recovered,
-                $"{folders} folder(s), {files} file(s)");
-        }
 
         // If the summary panel was showing a deleted item, clear it.
         if (_summarizingItem != null && succeeded.Contains(_summarizingItem))
@@ -917,6 +859,46 @@ public partial class MainWindow
                 // Ignore launch failures.
             }
         }
+    }
+
+    private void IgnoreItem_Click(object sender, RoutedEventArgs e)
+    {
+        var items = FileGrid.SelectedItems.Cast<FileItem>().ToList();
+        if (items.Count == 0) return;
+        Exclusions.Add(items.Select(i => i.FullPath));
+        foreach (var item in items)
+        {
+            item.PropertyChanged -= Item_PropertyChanged;
+            _items.Remove(item);
+        }
+        UpdateStatus();
+        StatusText.Text = $"Ignoring {items.Count} item(s) from now on — undo this in Settings.";
+    }
+
+    private void UninstallItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (FileGrid.SelectedItem is FileItem { IsDirectory: true } item)
+            ShellActions.Uninstall(this, item.FullPath);
+    }
+
+    private void Export_Click(object sender, RoutedEventArgs e)
+    {
+        var status = ShellActions.Export(this, "File Custodian items",
+            new[] { "Name", "Type", "Bytes", "Modified", "Path" },
+            VisibleItems().Select(i => new object?[]
+                { i.Name, i.TypeLabel, i.IsDirectory ? i.FolderSizeBytes : i.SizeBytes, i.Modified, i.FullPath }).ToList());
+        if (status is not null) StatusText.Text = status;
+    }
+
+    private void Duplicates_Click(object sender, RoutedEventArgs e) =>
+        new DuplicatesWindow(_watchFolders) { Owner = this }.Show();
+
+    private void Settings_Click(object sender, RoutedEventArgs e)
+    {
+        int ignored = Exclusions.Paths.Count;
+        new SettingsWindow { Owner = this }.ShowDialog();
+        // Items that are no longer ignored need a scan to come back.
+        if (Exclusions.Paths.Count < ignored) _ = ScanAsync();
     }
 
     private static void OpenInShell(FileItem item)

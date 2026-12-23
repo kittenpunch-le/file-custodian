@@ -48,14 +48,22 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
 
-                <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                <WrapPanel Margin="0,4,0,0">
                     <Button Content="＋  Add condition" Padding="12,5" Margin="0,0,12,0" Click="AddCondition_Click"/>
                     <CheckBox x:Name="IncludeCleanupCheck" VerticalAlignment="Center" Margin="0,0,12,0"
                               Content="Include cleanup categories &amp; risk (slower — runs the cleanup analysis)"/>
                     <Button x:Name="SearchButton" Content="🔎  Search" Padding="14,5" Margin="0,0,8,0"
                             Click="Search_Click" IsEnabled="False"/>
-                    <Button Content="Clear" Padding="12,5" Click="ClearConditions_Click"/>
-                </StackPanel>
+                    <Button Content="Clear" Padding="12,5" Margin="0,0,20,0" Click="ClearConditions_Click"/>
+                    <StackPanel Orientation="Horizontal">
+                        <ComboBox x:Name="SavedBox" Width="180" IsEditable="True" Margin="0,0,6,0"
+                                  SelectionChanged="SavedBox_SelectionChanged"
+                                  ToolTip="Saved searches: pick one, or type a name and press Save"/>
+                        <Button Content="Save" Padding="12,5" Margin="0,0,6,0" Click="SaveSearch_Click"/>
+                        <Button Content="Delete" Padding="12,5" Click="DeleteSearch_Click"
+                                ToolTip="Forget the saved search shown in the box"/>
+                    </StackPanel>
+                </WrapPanel>
             </StackPanel>
         </ui:Card>
 
@@ -64,7 +72,8 @@
                   AutoGenerateColumns="False" IsReadOnly="True"
                   CanUserAddRows="False" CanUserDeleteRows="False"
                   HeadersVisibility="Column" GridLinesVisibility="Horizontal"
-                  SelectionMode="Single"
+                  SelectionMode="Extended" SelectionUnit="FullRow"
+                  SelectionChanged="ResultsGrid_SelectionChanged"
                   RowStyle="{StaticResource FtDataRowStyle}"
                   RowBackground="Transparent" AlternatingRowBackground="Transparent"
                   Background="Transparent" Foreground="{DynamicResource FtTextPrimary}">
@@ -81,6 +90,10 @@
             <DataGrid.ContextMenu>
                 <ContextMenu>
                     <MenuItem Header="Show in Explorer" Click="Reveal_Click"/>
+                    <MenuItem Header="Always ignore" Click="Ignore_Click"
+                              ToolTip="Never list or recommend this again (undo in Settings)"/>
+                    <Separator/>
+                    <MenuItem Header="Move selected to Recycle Bin…" Click="Delete_Click"/>
                 </ContextMenu>
             </DataGrid.ContextMenu>
         </DataGrid>
@@ -95,9 +108,17 @@
                        FontSize="12" Opacity="0.75" TextTrimming="CharacterEllipsis"
                        Foreground="{DynamicResource FtTextSecondary}"
                        Text="Build the index first — searches run over the same scan data as the visualizations."/>
-            <ProgressBar x:Name="SearchBar" Grid.Column="1" Width="140" Height="6"
-                         IsIndeterminate="True" VerticalAlignment="Center" Visibility="Collapsed"
-                         Foreground="#CFE8FF" Background="{DynamicResource FtChipBackground}"/>
+            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                <ProgressBar x:Name="SearchBar" Width="140" Height="6" Margin="0,0,10,0"
+                             IsIndeterminate="True" VerticalAlignment="Center" Visibility="Collapsed"
+                             Foreground="#CFE8FF" Background="{DynamicResource FtChipBackground}"/>
+                <Button x:Name="RescanButton" Content="⟳  Re-scan" Padding="12,6" Margin="0,0,8,0" IsEnabled="False"
+                        Click="Rescan_Click" ToolTip="Discard the saved index and scan the drives again"/>
+                <Button Content="⤓  Export" Padding="12,6" Margin="0,0,8,0" Click="Export_Click"
+                        ToolTip="Save all matches as CSV or JSON"/>
+                <Button x:Name="DeleteButton" Content="Move selected to Recycle Bin" Padding="12,6" IsEnabled="False"
+                        Click="Delete_Click"/>
+            </StackPanel>
         </Grid>
 
         <!-- Index build overlay -->

@@ -8,7 +8,11 @@ namespace FileCustodian;
 /// <param name="Name">Folder name.</param>
 /// <param name="KindLabel">Detected type, e.g. "Steam game".</param>
 /// <param name="Bytes">Total size in bytes.</param>
-public readonly record struct SnapshotEntry(string Path, string Name, string KindLabel, long Bytes);
+public readonly record struct SnapshotEntry(string Path, string Name, string KindLabel, long Bytes)
+{
+    public static SnapshotEntry From(SmartFolder folder) => new(
+        folder.Path, System.IO.Path.GetFileName(folder.Path.TrimEnd('\\', '/')), folder.KindLabel, folder.Bytes);
+}
 
 /// <summary>A folder/unit compared between two scans.</summary>
 public sealed class HistoryRow
@@ -90,6 +94,15 @@ public static class HistoryStore
                 Bytes INTEGER NOT NULL,
                 Detail TEXT NOT NULL DEFAULT ''
             );
+            CREATE TABLE IF NOT EXISTS CleanupItems (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ActionId INTEGER NOT NULL,
+                Path TEXT NOT NULL,
+                Bytes INTEGER NOT NULL,
+                DeletedAt TEXT NOT NULL,
+                RestoredAt TEXT
+            );
+            CREATE INDEX IF NOT EXISTS IX_CleanupItems_Action ON CleanupItems (ActionId);
             """;
         cmd.ExecuteNonQuery();
         return conn;
@@ -284,7 +297,7 @@ public static class HistoryStore
         catch { return null; }
     }
 
-    /// <summary>Logs bytes the user recovered through the app (recycle-bin moves).</summary>
+    /// <summary>Logs bytes moved to the Recycle Bin through the app.</summary>
     public static void LogRecovered(long bytes, string source)
     {
         if (bytes <= 0 || _broken) return;
@@ -304,7 +317,7 @@ public static class HistoryStore
         catch { _broken = true; }
     }
 
-    /// <summary>Total bytes recovered through the app so far, and when it started.</summary>
+    /// <summary>Total bytes moved to the Recycle Bin through the app, and since when.</summary>
     public static (long Bytes, DateTime? First) GetRecoveredTotal()
     {
         if (_broken) return (0, null);
@@ -332,12 +345,87 @@ public static class HistoryStore
     public sealed record CleanupActionRow(
         long Id, DateTime When, string Source, int Items, long Files, long Bytes, string Detail);
 
+    /// <summary>One item of a cleanup operation, identifiable in the Recycle Bin.</summary>
+    /// <param name="DeletedAt">When it was moved, in UTC.</param>
+    public sealed record CleanupItemRow(
+        long Id, long ActionId, string Path, long Bytes, DateTime DeletedAt, bool Restored);
+
     /// <summary>
-    /// Records a cleanup operation so the user can see later what was moved
-    /// and restore it from the Recycle Bin. <paramref name="detail"/> carries
-    /// a short human summary (categories / owners involved).
+    /// Records a cleanup operation with every item it moved, so it can be
+    /// reviewed and undone later. <paramref name="detail"/> carries a short
+    /// human summary (categories / owners involved).
     /// </summary>
-    public static void LogCleanupAction(string source, int items, long files, long bytes, string detail)
+    public static void LogCleanupAction(string source, long files, string detail,
+        IReadOnlyList<(string Path, long Bytes, DateTime DeletedAt)> items)
+    {
+        if (_broken || items.Count == 0) return;
+        try
+        {
+            lock (Gate)
+            {
+                using var conn = Open();
+                using var tx = conn.BeginTransaction();
+                using var cmd = conn.CreateCommand();
+                cmd.Transaction = tx;
+                cmd.CommandText = """
+                    INSERT INTO CleanupActions (At, Source, Items, Files, Bytes, Detail)
+                    VALUES (@t, @s, @i, @f, @b, @d);
+                    SELECT last_insert_rowid();
+                    """;
+                cmd.Parameters.AddWithValue("@t", DateTime.Now.ToString("o"));
+                cmd.Parameters.AddWithValue("@s", source);
+                cmd.Parameters.AddWithValue("@i", items.Count);
+                cmd.Parameters.AddWithValue("@f", files);
+                cmd.Parameters.AddWithValue("@b", items.Sum(i => i.Bytes));
+                cmd.Parameters.AddWithValue("@d", detail);
+                long actionId = (long)cmd.ExecuteScalar()!;
+
+                using var insert = conn.CreateCommand();
+                insert.Transaction = tx;
+                insert.CommandText =
+                    "INSERT INTO CleanupItems (ActionId, Path, Bytes, DeletedAt) VALUES (@a, @p, @b, @t)";
+                insert.Parameters.AddWithValue("@a", actionId);
+                var pPath = insert.Parameters.Add("@p", SqliteType.Text);
+                var pBytes = insert.Parameters.Add("@b", SqliteType.Integer);
+                var pAt = insert.Parameters.Add("@t", SqliteType.Text);
+                foreach (var (path, bytes, deletedAt) in items)
+                {
+                    pPath.Value = path;
+                    pBytes.Value = bytes;
+                    pAt.Value = deletedAt.ToString("o");
+                    insert.ExecuteNonQuery();
+                }
+                tx.Commit();
+            }
+        }
+        catch { _broken = true; }
+    }
+
+    /// <summary>Every item moved since item-level logging began.</summary>
+    public static List<CleanupItemRow> GetCleanupItems()
+    {
+        var list = new List<CleanupItemRow>();
+        if (_broken) return list;
+        try
+        {
+            lock (Gate)
+            {
+                using var conn = Open();
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = "SELECT Id, ActionId, Path, Bytes, DeletedAt, RestoredAt FROM CleanupItems ORDER BY Id";
+                using var reader = cmd.ExecuteReader();
+                while (reader.Read())
+                    list.Add(new CleanupItemRow(reader.GetInt64(0), reader.GetInt64(1), reader.GetString(2),
+                        reader.GetInt64(3),
+                        DateTime.Parse(reader.GetString(4), null, System.Globalization.DateTimeStyles.RoundtripKind),
+                        !reader.IsDBNull(5)));
+            }
+        }
+        catch { _broken = true; }
+        return list;
+    }
+
+    public static void MarkRestored(long itemId)
     {
         if (_broken) return;
         try
@@ -346,20 +434,42 @@ public static class HistoryStore
             {
                 using var conn = Open();
                 using var cmd = conn.CreateCommand();
-                cmd.CommandText = """
-                    INSERT INTO CleanupActions (At, Source, Items, Files, Bytes, Detail)
-                    VALUES (@t, @s, @i, @f, @b, @d)
-                    """;
-                cmd.Parameters.AddWithValue("@t", DateTime.Now.ToString("o"));
-                cmd.Parameters.AddWithValue("@s", source);
-                cmd.Parameters.AddWithValue("@i", items);
-                cmd.Parameters.AddWithValue("@f", files);
-                cmd.Parameters.AddWithValue("@b", bytes);
-                cmd.Parameters.AddWithValue("@d", detail);
+                cmd.CommandText = "UPDATE CleanupItems SET RestoredAt = @t WHERE Id = @id";
+                cmd.Parameters.AddWithValue("@t", DateTime.UtcNow.ToString("o"));
+                cmd.Parameters.AddWithValue("@id", itemId);
                 cmd.ExecuteNonQuery();
             }
         }
         catch { _broken = true; }
+    }
+
+    /// <summary>Free/used space per drive at every scan, oldest first.</summary>
+    public static Dictionary<string, List<DrivePoint>> GetDriveHistory()
+    {
+        var drives = new Dictionary<string, List<DrivePoint>>(StringComparer.OrdinalIgnoreCase);
+        if (_broken) return drives;
+        try
+        {
+            lock (Gate)
+            {
+                using var conn = Open();
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = """
+                    SELECT d.Drive, s.StartedAt, d.FreeBytes, d.UsedBytes
+                    FROM DriveStates d JOIN Scans s ON s.Id = d.ScanId ORDER BY s.Id
+                    """;
+                using var reader = cmd.ExecuteReader();
+                while (reader.Read())
+                {
+                    if (!DateTime.TryParse(reader.GetString(1), out var when)) continue;
+                    var drive = reader.GetString(0);
+                    if (!drives.TryGetValue(drive, out var points)) drives[drive] = points = new List<DrivePoint>();
+                    points.Add(new DrivePoint(when, reader.GetInt64(2), reader.GetInt64(3)));
+                }
+            }
+        }
+        catch { _broken = true; }
+        return drives;
     }
 
     /// <summary>Past cleanup operations, newest first.</summary>

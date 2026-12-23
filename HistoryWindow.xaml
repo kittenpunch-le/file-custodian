@@ -16,108 +16,136 @@
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
         <ui:TitleBar Grid.Row="0" Title="Storage history"/>
 
-        <!-- Toolbar: which two scans to compare + recovered total -->
-        <ui:Card Grid.Row="1" Margin="12,4,12,8" Padding="12,10">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
+        <TabControl x:Name="Tabs" Grid.Row="1" Margin="0,4,0,0" Background="Transparent" BorderThickness="0">
+            <TabItem Header="📈  Changes">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <!-- Toolbar: which two scans to compare + recovered total -->
+                    <ui:Card Grid.Row="0" Margin="12,8,12,8" Padding="12,10">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
 
-                <TextBlock Grid.Column="0" VerticalAlignment="Center" Margin="0,0,8,0" FontSize="12"
-                           Foreground="{DynamicResource FtTextSecondary}" Text="Current:"/>
-                <ComboBox x:Name="CurrentScanBox" Grid.Column="1" Width="230" Margin="0,0,12,0"
-                          SelectionChanged="CompareBox_SelectionChanged"/>
-                <TextBlock Grid.Column="2" VerticalAlignment="Center" Margin="0,0,8,0" FontSize="12"
-                           Foreground="{DynamicResource FtTextSecondary}" Text="compared with:"/>
-                <ComboBox x:Name="BaseScanBox" Grid.Column="2" Width="230" HorizontalAlignment="Left" Margin="0,0,0,0"
-                          SelectionChanged="CompareBox_SelectionChanged"/>
+                            <TextBlock Grid.Column="0" VerticalAlignment="Center" Margin="0,0,8,0" FontSize="12"
+                                       Foreground="{DynamicResource FtTextSecondary}" Text="Current:"/>
+                            <ComboBox x:Name="CurrentScanBox" Grid.Column="1" Width="230" Margin="0,0,12,0"
+                                      SelectionChanged="CompareBox_SelectionChanged"/>
+                            <TextBlock Grid.Column="2" VerticalAlignment="Center" Margin="0,0,8,0" HorizontalAlignment="Left" FontSize="12"
+                                       Foreground="{DynamicResource FtTextSecondary}" Text="compared with:"/>
+                            <ComboBox x:Name="BaseScanBox" Grid.Column="3" Width="230" HorizontalAlignment="Left" Margin="0,0,0,0"
+                                      SelectionChanged="CompareBox_SelectionChanged"/>
+                        </Grid>
+                    </ui:Card>
 
-                <TextBlock x:Name="RecoveredText" Grid.Column="3" VerticalAlignment="Center"
-                           FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap" MaxWidth="260"
-                           Foreground="{DynamicResource FtTextPrimary}" Text=""/>
-            </Grid>
-        </ui:Card>
+                    <!-- Summary strip -->
+                    <ui:Card Grid.Row="1" Margin="12,0,12,8" Padding="12,8">
+                        <TextBlock x:Name="SummaryText" FontSize="13" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource FtTextPrimary}"
+                                   Text="Run a smart scan to start building history — snapshots are saved automatically after every scan."/>
+                    </ui:Card>
 
-        <!-- Summary strip -->
-        <ui:Card Grid.Row="2" Margin="12,0,12,8" Padding="12,8">
-            <TextBlock x:Name="SummaryText" FontSize="13" TextWrapping="Wrap"
-                       Foreground="{DynamicResource FtTextPrimary}"
-                       Text="Run a smart scan to start building history — snapshots are saved automatically after every scan."/>
-        </ui:Card>
+                    <!-- Growth table -->
+                    <DataGrid x:Name="HistoryGrid" Grid.Row="2" Margin="12,0"
+                              AutoGenerateColumns="False" IsReadOnly="True"
+                              CanUserAddRows="False" CanUserDeleteRows="False"
+                              HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                              SelectionMode="Extended" SelectionUnit="FullRow"
+                              RowStyle="{StaticResource FtDataRowStyle}"
+                              RowBackground="Transparent" AlternatingRowBackground="Transparent"
+                              Background="Transparent" Foreground="{DynamicResource FtTextPrimary}"
+                              MouseDoubleClick="HistoryGrid_MouseDoubleClick">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Folder / unit" Binding="{Binding Name}" Width="180" SortMemberPath="Name"/>
+                            <DataGridTextColumn Header="Path" Binding="{Binding Path}" Width="*" SortMemberPath="Path"/>
+                            <DataGridTextColumn Header="Type" Binding="{Binding KindLabel}" Width="130" SortMemberPath="KindLabel"/>
+                            <DataGridTextColumn Header="Previous" Binding="{Binding PrevText}" Width="90" SortMemberPath="PrevBytes"/>
+                            <DataGridTextColumn Header="Current" Binding="{Binding CurrText}" Width="90" SortMemberPath="CurrBytes"/>
+                            <DataGridTemplateColumn Header="Change" Width="100" SortMemberPath="Delta" CanUserSort="True">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding ChangeText}" FontWeight="SemiBold" VerticalAlignment="Center"
+                                                   Foreground="{Binding ChangeBrushKey, Converter={StaticResource BrushFromKey}}"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="Rate" Binding="{Binding RateText}" Width="90"/>
+                            <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="80" SortMemberPath="Status"/>
+                        </DataGrid.Columns>
+                        <DataGrid.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="Show in Explorer" Click="RevealItem_Click"/>
+                            </ContextMenu>
+                        </DataGrid.ContextMenu>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
 
-        <!-- Cleanup action history: what was moved, and how to get it back -->
-        <Expander x:Name="CleanupActionsExpander" Grid.Row="3" Margin="12,0,12,8"
-                  Header="Cleanup actions — what File Custodian has moved (restore items from the Recycle Bin)"
-                  Foreground="{DynamicResource FtTextPrimary}">
-            <DataGrid x:Name="CleanupActionsGrid" MaxHeight="180" Margin="0,6,0,0"
-                      AutoGenerateColumns="False" IsReadOnly="True"
-                      CanUserAddRows="False" CanUserDeleteRows="False"
-                      HeadersVisibility="Column" GridLinesVisibility="Horizontal"
-                      SelectionMode="Single"
-                      RowStyle="{StaticResource FtDataRowStyle}"
-                      RowBackground="Transparent" AlternatingRowBackground="Transparent"
-                      Background="Transparent" Foreground="{DynamicResource FtTextPrimary}">
-                <DataGrid.Columns>
-                    <DataGridTextColumn Header="When" Binding="{Binding WhenText}" Width="140"/>
-                    <DataGridTextColumn Header="Where" Binding="{Binding Source}" Width="170"/>
-                    <DataGridTextColumn Header="Items" Binding="{Binding Items}" Width="70"/>
-                    <DataGridTextColumn Header="Files" Binding="{Binding Files}" Width="80"/>
-                    <DataGridTextColumn Header="Reclaimed" Binding="{Binding BytesText}" Width="90"/>
-                    <DataGridTextColumn Header="Detail" Binding="{Binding Detail}" Width="*"/>
-                </DataGrid.Columns>
-            </DataGrid>
-        </Expander>
+            <!-- One small chart per drive, filled in from code -->
+            <TabItem Header="💽  Free space">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="12,8">
+                    <StackPanel x:Name="DriveTrends"/>
+                </ScrollViewer>
+            </TabItem>
 
-        <!-- Growth table -->
-        <DataGrid x:Name="HistoryGrid" Grid.Row="4" Margin="12,0"
-                  AutoGenerateColumns="False" IsReadOnly="True"
-                  CanUserAddRows="False" CanUserDeleteRows="False"
-                  HeadersVisibility="Column" GridLinesVisibility="Horizontal"
-                  SelectionMode="Extended" SelectionUnit="FullRow"
-                  RowStyle="{StaticResource FtDataRowStyle}"
-                  RowBackground="Transparent" AlternatingRowBackground="Transparent"
-                  Background="Transparent" Foreground="{DynamicResource FtTextPrimary}"
-                  MouseDoubleClick="HistoryGrid_MouseDoubleClick">
-            <DataGrid.Columns>
-                <DataGridTextColumn Header="Folder / unit" Binding="{Binding Name}" Width="180" SortMemberPath="Name"/>
-                <DataGridTextColumn Header="Path" Binding="{Binding Path}" Width="*" SortMemberPath="Path"/>
-                <DataGridTextColumn Header="Type" Binding="{Binding KindLabel}" Width="130" SortMemberPath="KindLabel"/>
-                <DataGridTextColumn Header="Previous" Binding="{Binding PrevText}" Width="90" SortMemberPath="PrevBytes"/>
-                <DataGridTextColumn Header="Current" Binding="{Binding CurrText}" Width="90" SortMemberPath="CurrBytes"/>
-                <DataGridTemplateColumn Header="Change" Width="100" SortMemberPath="Delta" CanUserSort="True">
-                    <DataGridTemplateColumn.CellTemplate>
-                        <DataTemplate>
-                            <TextBlock Text="{Binding ChangeText}" FontWeight="SemiBold" VerticalAlignment="Center"
-                                       Foreground="{Binding ChangeBrushKey, Converter={StaticResource BrushFromKey}}"/>
-                        </DataTemplate>
-                    </DataGridTemplateColumn.CellTemplate>
-                </DataGridTemplateColumn>
-                <DataGridTextColumn Header="Rate" Binding="{Binding RateText}" Width="90"/>
-                <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="80" SortMemberPath="Status"/>
-            </DataGrid.Columns>
-            <DataGrid.ContextMenu>
-                <ContextMenu>
-                    <MenuItem Header="Show in Explorer" Click="RevealItem_Click"/>
-                </ContextMenu>
-            </DataGrid.ContextMenu>
-        </DataGrid>
+            <!-- What was moved, and how to get it back -->
+            <TabItem x:Name="CleanupTab" Header="↩  Cleanups">
+                <DockPanel Margin="12,8,12,0">
+                    <ui:Card DockPanel.Dock="Top" Padding="12,8" Margin="0,0,0,8">
+                        <TextBlock x:Name="RecoveredText" FontSize="13" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource FtTextPrimary}" Text="Checking the Recycle Bin…"/>
+                    </ui:Card>
+                    <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                        <Button x:Name="RestoreButton" DockPanel.Dock="Right" Content="↩  Restore this cleanup"
+                                Padding="14,6" IsEnabled="False" Click="Restore_Click"
+                                ToolTip="Move this cleanup's items from the Recycle Bin back to where they were. Existing files are never overwritten."/>
+                        <TextBlock x:Name="RestoreText" VerticalAlignment="Center" FontSize="12" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource FtTextSecondary}"
+                                   Text="Select a cleanup to see what it moved."/>
+                    </DockPanel>
+                    <ListBox x:Name="CleanupItemList" DockPanel.Dock="Bottom" Height="150" Margin="0,8,0,0"
+                             Background="Transparent" Foreground="{DynamicResource FtTextPrimary}"/>
+                    <DataGrid x:Name="CleanupActionsGrid"
+                              AutoGenerateColumns="False" IsReadOnly="True"
+                              CanUserAddRows="False" CanUserDeleteRows="False"
+                              HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                              SelectionMode="Single" SelectionChanged="CleanupActionsGrid_SelectionChanged"
+                              RowStyle="{StaticResource FtDataRowStyle}"
+                              RowBackground="Transparent" AlternatingRowBackground="Transparent"
+                              Background="Transparent" Foreground="{DynamicResource FtTextPrimary}">
+                              <DataGrid.Columns>
+                                  <DataGridTextColumn Header="When" Binding="{Binding WhenText}" Width="140"/>
+                                  <DataGridTextColumn Header="Where" Binding="{Binding Source}" Width="170"/>
+                                  <DataGridTextColumn Header="Items" Binding="{Binding Items}" Width="70"/>
+                                  <DataGridTextColumn Header="Files" Binding="{Binding Files}" Width="80"/>
+                                  <DataGridTextColumn Header="Size" Binding="{Binding BytesText}" Width="90"/>
+                                  <DataGridTextColumn Header="Detail" Binding="{Binding Detail}" Width="*"/>
+                                  <DataGridTextColumn Header="In the bin" Binding="{Binding InBin}" Width="110"/>
+                              </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+        </TabControl>
 
         <!-- Footer -->
-        <Grid Grid.Row="5" Margin="12,8,12,12">
+        <DockPanel Grid.Row="2" Margin="12,8,12,12">
+            <Button DockPanel.Dock="Right" Content="⤓  Export changes" Padding="12,5" Click="Export_Click"
+                    ToolTip="Save the comparison on the Changes tab as CSV or JSON"/>
             <TextBlock x:Name="StatusText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                        FontSize="12" Opacity="0.75" Foreground="{DynamicResource FtTextSecondary}" Text=""/>
-        </Grid>
+        </DockPanel>
     </Grid>
 </ui:FluentWindow>

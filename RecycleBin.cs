@@ -55,20 +55,41 @@ public static class RecycleBin
     public static bool CanSend(FileItem item)
     {
         long size = item.IsDirectory ? item.FolderSizeBytes ?? -1 : item.SizeBytes;
-        if (size < 0) return true;
-        return DriveSupports(item.FullPath, out long max) && size <= max;
+        return size < 0 || CanSend(item.FullPath, size);
+    }
+
+    public static bool CanSend(string path, long size) =>
+        DriveSupports(path, out long max) && size <= max;
+
+    /// <summary>Bytes currently sitting in the Recycle Bins of all drives.</summary>
+    public static long CurrentBytes()
+    {
+        long total = 0;
+        foreach (var drive in DriveInfo.GetDrives())
+        {
+            try
+            {
+                var info = new SHQUERYRBINFO { cbSize = Marshal.SizeOf<SHQUERYRBINFO>() };
+                if (drive.IsReady && SHQueryRecycleBin(drive.Name, ref info) == 0) total += info.i64Size;
+            }
+            catch { /* drive vanished */ }
+        }
+        return total;
     }
 
     private static bool DriveSupports(string path, out long maxBytes)
     {
         var root = Path.GetPathRoot(path) ?? "";
-        if (!Cache.TryGetValue(root, out var entry))
+        lock (Cache)
         {
-            entry = Query(root);
-            Cache[root] = entry;
+            if (!Cache.TryGetValue(root, out var entry))
+            {
+                entry = Query(root);
+                Cache[root] = entry;
+            }
+            maxBytes = entry.MaxBytes;
+            return entry.Exists;
         }
-        maxBytes = entry.MaxBytes;
-        return entry.Exists;
     }
 
     private static (bool Exists, long MaxBytes) Query(string root)

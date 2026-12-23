@@ -4,7 +4,6 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using Microsoft.VisualBasic.FileIO;
 
 namespace FileCustodian;
 
@@ -95,7 +94,7 @@ public partial class TempFilesWindow
         });
 
         _items.Clear();
-        foreach (var item in scanned)
+        foreach (var item in scanned.Where(i => !Exclusions.IsIgnored(i.FullPath)))
         {
             item.PropertyChanged += Item_PropertyChanged;
             _items.Add(item);
@@ -242,48 +241,8 @@ public partial class TempFilesWindow
                 : $"Moving {p.Done + 1} of {targets.Count}: {p.Name}";
         });
 
-        var (succeeded, failed, recovered) = await Task.Run(() =>
-        {
-            var ok = new List<FileItem>();
-            var bad = 0;
-            long recoveredBytes = 0;
-            foreach (var item in targets)
-            {
-                progress.Report((ok.Count + bad, item.Name));
-
-                // Measure before deleting: a folder whose size was still
-                // unknown ("…" in the grid) would otherwise contribute zero
-                // to the storage-history total.
-                long size = item.SizeBytes;
-                if (item.IsDirectory)
-                {
-                    size = item.FolderSizeBytes ?? 0;
-                    if (item.FolderSizeBytes is null)
-                    {
-                        try { size = FolderSizer.Collect(item.FullPath); }
-                        catch { size = 0; }
-                    }
-                }
-
-                try
-                {
-                    if (item.IsDirectory)
-                        FileSystem.DeleteDirectory(item.FullPath,
-                            UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
-                    else
-                        FileSystem.DeleteFile(item.FullPath,
-                            UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
-                    ok.Add(item);
-                    recoveredBytes += size;
-                }
-                catch
-                {
-                    // In use or inaccessible — counted as a failure.
-                    bad++;
-                }
-            }
-            return (ok, bad, recoveredBytes);
-        });
+        var (succeeded, failed, _) = await Task.Run(() =>
+            CleanupService.Move(targets, "Temporary files", CleanupService.DescribeCounts, progress));
 
         // Only remove items that were actually moved; failures stay visible.
         foreach (var item in succeeded)
@@ -293,19 +252,6 @@ public partial class TempFilesWindow
         }
 
         var moved = succeeded.Count;
-
-        // Feed the storage history: how much space came back through the app.
-        if (recovered > 0)
-            HistoryStore.LogRecovered(recovered, "Temporary files");
-
-        // Record the operation for the cleanup history (Recycle Bin restore).
-        if (moved > 0)
-        {
-            int folders = succeeded.Count(i => i.IsDirectory);
-            int files = moved - folders;
-            HistoryStore.LogCleanupAction("Temporary files", moved, files, recovered,
-                $"{folders} folder(s), {files} file(s)");
-        }
 
         _pendingDelete = null;
         DeleteProgressBar.Value = targets.Count;

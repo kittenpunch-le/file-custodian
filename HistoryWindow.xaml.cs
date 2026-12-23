@@ -20,27 +20,102 @@ public partial class HistoryWindow
         InitializeComponent();
         HistoryGrid.ItemsSource = _rows;
         LoadScans();
-        LoadCleanupActions();
+        LoadDriveTrends();
+        _ = LoadCleanupActionsAsync();
     }
 
-    /// <summary>Row shape for the cleanup-actions table.</summary>
-    private sealed record CleanupActionView(
-        string WhenText, string Source, int Items, string Files, string BytesText, string Detail);
+    // ---------- Free space ----------
 
-    private void LoadCleanupActions()
+    private void LoadDriveTrends()
     {
-        var actions = HistoryStore.GetCleanupActions();
-        CleanupActionsGrid.ItemsSource = actions.Select(a => new CleanupActionView(
-            a.When.ToString("yyyy-MM-dd HH:mm"),
-            a.Source,
-            a.Items,
-            a.Files.ToString("N0"),
-            a.Bytes > 0 ? FileItem.FormatSize(a.Bytes) : "—",
-            a.Detail)).ToList();
+        var drives = HistoryStore.GetDriveHistory();
+        foreach (var (drive, points) in drives.OrderBy(d => d.Key))
+            DriveTrends.Children.Add(new FreeSpaceChart(drive, points));
+        if (drives.Count == 0)
+            DriveTrends.Children.Add(new TextBlock { Text = "No scans recorded yet — run a smart scan to start tracking free space." });
+    }
 
-        CleanupActionsExpander.Header = actions.Count == 0
-            ? "Cleanup actions — nothing moved through the app yet (moved items are restored from the Recycle Bin)"
-            : $"Cleanup actions ({actions.Count}) — what File Custodian has moved (restore items from the Recycle Bin)";
+    // ---------- Cleanups and undo ----------
+
+    /// <summary>Row shape for the cleanups table.</summary>
+    private sealed record CleanupActionView(
+        long Id, string WhenText, string Source, int Items, string Files, string BytesText, string Detail, string InBin,
+        IReadOnlyList<HistoryStore.CleanupItemRow> Moved, IReadOnlySet<long> Restorable);
+
+    private async Task LoadCleanupActionsAsync()
+    {
+        // Reading the Recycle Bin can take a moment when it holds a lot.
+        var (rows, account, binBytes, since) = await Task.Run(() =>
+        {
+            var actions = HistoryStore.GetCleanupActions();
+            var items = HistoryStore.GetCleanupItems();
+            var bins = new BinSnapshot();
+            var byAction = items.ToLookup(i => i.ActionId);
+            var views = actions.Select(a =>
+            {
+                var moved = byAction[a.Id].ToList();
+                var restorable = moved.Where(m => !m.Restored && bins.Find(m) is not null).Select(m => m.Id).ToHashSet();
+                return new CleanupActionView(a.Id, a.When.ToString("yyyy-MM-dd HH:mm"), a.Source, a.Items,
+                    a.Files.ToString("N0"), a.Bytes > 0 ? FileItem.FormatSize(a.Bytes) : "—", a.Detail,
+                    moved.Count == 0 ? "not recorded" : $"{restorable.Count} of {moved.Count}", moved, restorable);
+            }).ToList();
+            var (total, first) = HistoryStore.GetRecoveredTotal();
+            return (views, CleanupService.Account(items, total, bins), RecycleBin.CurrentBytes(), first);
+        });
+
+        var selected = (CleanupActionsGrid.SelectedItem as CleanupActionView)?.Id;
+        CleanupActionsGrid.ItemsSource = rows;
+        CleanupActionsGrid.SelectedItem = rows.FirstOrDefault(r => r.Id == selected);
+
+        RecoveredText.Text = rows.Count == 0
+            ? $"Nothing moved through the app yet.   •   Recycle Bin now: {FileItem.FormatSize(binBytes)}"
+            : $"Actually freed: {FileItem.FormatSize(account.Freed)}   •   " +
+              $"Still in the bin: {FileItem.FormatSize(account.InBin)} (uses space until you empty it)   •   " +
+              $"Recycle Bin now: {FileItem.FormatSize(binBytes)}" +
+              (account.Restored > 0 ? $"   •   Restored: {FileItem.FormatSize(account.Restored)}" : "") +
+              (account.Untracked > 0
+                  ? $"\nPlus {FileItem.FormatSize(account.Untracked)} moved before individual items were recorded" +
+                    (since.HasValue ? $" (since {since:d MMM yyyy})." : ".")
+                  : "");
+    }
+
+    private void CleanupActionsGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        var action = CleanupActionsGrid.SelectedItem as CleanupActionView;
+        RestoreButton.IsEnabled = action?.Restorable.Count > 0;
+        CleanupItemList.ItemsSource = action?.Moved
+            .Select(m => $"{(m.Restored ? "↩ restored" : action.Restorable.Contains(m.Id) ? "🗑 in the bin" : "✕ no longer in the bin")}   " +
+                         $"{m.Path}   ({FileItem.FormatSize(m.Bytes)})")
+            .ToList();
+        RestoreText.Text = action switch
+        {
+            null => "Select a cleanup to see what it moved.",
+            { Moved.Count: 0 } => "This cleanup is from an older version that didn't record its items — look for them in the Recycle Bin.",
+            { Restorable.Count: 0 } => "Nothing from this cleanup is left in the Recycle Bin.",
+            _ => $"{action.Restorable.Count} item(s) can be put back.",
+        };
+    }
+
+    private async void Restore_Click(object sender, RoutedEventArgs e)
+    {
+        if (CleanupActionsGrid.SelectedItem is not CleanupActionView action) return;
+        RestoreButton.IsEnabled = false;
+        RestoreText.Text = "Restoring…";
+        var result = await Task.Run(() => CleanupService.Restore(action.Moved));
+        await LoadCleanupActionsAsync();
+        RestoreText.Text = $"Restored {result.Restored} item(s)." +
+            (result.OriginalExists > 0 ? $" {result.OriginalExists} skipped — something else is at the original location now." : "") +
+            (result.Failed > 0 ? $" {result.Failed} could not be moved back." : "") +
+            (result.NotInBin > 0 ? $" {result.NotInBin} no longer in the bin." : "");
+    }
+
+    private void Export_Click(object sender, RoutedEventArgs e)
+    {
+        var status = ShellActions.Export(this, "Storage changes",
+            new[] { "Name", "Type", "PreviousBytes", "CurrentBytes", "ChangeBytes", "Status", "Path" },
+            _rows.Select(r => new object?[]
+                { r.Name, r.KindLabel, r.PrevBytes, r.CurrBytes, r.Delta, r.Status, r.Path }).ToList());
+        if (status is not null) StatusText.Text = status;
     }
 
     // ---------- Scan pickers ----------
@@ -72,12 +147,6 @@ public partial class HistoryWindow
         BaseScanBox.ItemsSource = picks;
         CurrentScanBox.SelectedIndex = 0;                       // newest
         BaseScanBox.SelectedIndex = Math.Min(1, _scans.Count - 1); // the one before it
-
-        var (bytes, first) = HistoryStore.GetRecoveredTotal();
-        RecoveredText.Text = bytes > 0
-            ? $"Recovered with File Custodian: {FileItem.FormatSize(bytes)}" +
-              (first.HasValue ? $" since {first:d MMM yyyy}" : "")
-            : "Nothing recovered through the app yet";
 
         // The selections above happen before the window is loaded (the
         // SelectionChanged guard ignores them), so kick off the first

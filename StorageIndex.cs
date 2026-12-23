@@ -1,5 +1,4 @@
 using System.IO;
-using System.Security.Cryptography;
 
 namespace FileCustodian;
 
@@ -20,10 +19,6 @@ public sealed class IndexUnit
     public string Path => Folder.Path;
     public long Bytes => Folder.Bytes;
     public string KindLabel => Folder.KindLabel;
-    /// <summary>Largest files inside the unit (sampled, capped).</summary>
-    public List<IndexFile> TopFiles { get; } = new();
-    /// <summary>How many files the walk saw before it hit its cap.</summary>
-    public long FilesSeen { get; set; }
     /// <summary>True when the file walk was cut short by a budget.</summary>
     public bool Sampled { get; set; }
 };
@@ -34,9 +29,9 @@ public sealed record TypeStat(string Label, long Count, long Bytes);
 /// <summary>
 /// The shared scan data behind the visualizations and the advanced search:
 /// one smart scan, plus a budgeted file walk inside each detected unit
-/// (largest files per unit, a global type histogram, and hash-verified
-/// duplicate groups). Built once per session and cached, so every view
-/// reads the same underlying data instead of re-scanning.
+/// (a global type histogram and hash-verified duplicates). Cached in memory
+/// and on disk, so every view reads the same underlying data and reopening
+/// one doesn't re-scan.
 ///
 /// The walk is deliberately bounded — a full disk has millions of files —
 /// and anything cut short is flagged (<see cref="IndexUnit.Sampled"/>) so
@@ -44,11 +39,12 @@ public sealed record TypeStat(string Label, long Count, long Bytes);
 /// </summary>
 public sealed class StorageIndex
 {
-    private const int MaxFilesPerUnit = 1500;
     private const int MaxTotalFiles = 250_000;
     private const int WalkDepth = 8;
     private static readonly TimeSpan WalkBudget = TimeSpan.FromSeconds(100);
     private const int DuplicateHashCap = 3000;
+    private const long MaxDuplicateBytes = 2L * 1024 * 1024 * 1024;
+    private static readonly TimeSpan DuplicateBudget = TimeSpan.FromSeconds(40);
 
     public IReadOnlyList<IndexUnit> Units { get; private init; } = Array.Empty<IndexUnit>();
     public IReadOnlyList<IndexFile> AllFiles { get; private init; } = Array.Empty<IndexFile>();
@@ -62,12 +58,25 @@ public sealed class StorageIndex
         new Dictionary<string, string>();
     /// <summary>True when the file walk hit a budget (results are samples).</summary>
     public bool Sampled { get; private init; }
+    /// <summary>When the drives were scanned.</summary>
+    public DateTime BuiltAt { get; private init; }
+
+    /// <summary>"scanned 14:05" / "scanned 3 Dec 14:05" for status lines.</summary>
+    public string AgeText => BuiltAt.Date == DateTime.Today
+        ? $"scanned today at {BuiltAt:HH:mm}" : $"scanned {BuiltAt:d MMM HH:mm}";
 
     /// <summary>The index built this session, or null until one is ready.</summary>
     public static StorageIndex? Cached { get; private set; }
 
     /// <summary>Drops the cached index so the next build scans afresh.</summary>
-    public static void Invalidate() => Cached = null;
+    public static void Invalidate()
+    {
+        Cached = null;
+        _skipSaved = true;
+    }
+
+    /// <summary>Set once a re-scan was asked for: the saved index is then stale too.</summary>
+    private static bool _skipSaved;
 
     /// <summary>
     /// The in-flight build, shared so opening two views at once doesn't run
@@ -104,6 +113,14 @@ public sealed class StorageIndex
             ? new Progress<ScanProgress>(_ => { })
             : new Progress<ScanProgress>(p => progress.Report(p.Text));
 
+        // A recent index from an earlier run opens the view at once; its age is
+        // shown next to a Re-scan button.
+        if (!_skipSaved && await Task.Run(IndexCache.Load, ct) is { } saved)
+        {
+            Cached = saved;
+            return saved;
+        }
+
         scanProgress.Report(new ScanProgress(0, 1, "Scanning drives for logical storage units…"));
         var scan = await SmartScanner.ScanAsync(scanProgress, ct);
 
@@ -127,34 +144,27 @@ public sealed class StorageIndex
                 sampled = true;
                 continue; // unit is still listed, just without a file sample
             }
-            WalkUnit(ordered[i].Path, unit, allFiles, owners, i, stopwatch, ct);
+            int unitNumber = i;
+            await Task.Run(() => WalkUnit(unit.Path, unit, allFiles, owners, unitNumber, stopwatch, ct), ct);
+            sampled |= unit.Sampled;
         }
 
-        scanProgress.Report(new ScanProgress(0, 1, "Building the file-type histogram…"));
-        var typeStats = allFiles
-            .GroupBy(f => f.TypeLabel)
-            .Select(g => new TypeStat(g.Key, g.Count(), g.Sum(f => f.Bytes)))
-            .OrderByDescending(t => t.Bytes)
-            .ToList();
-
         scanProgress.Report(new ScanProgress(0, 1, "Checking for duplicate files…"));
-        var (duplicates, keepers) = FindDuplicates(allFiles, stopwatch);
+        var keepers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var duplicates = await Task.Run(() => DuplicateFinder.Find(allFiles, MaxDuplicateBytes, DuplicateHashCap,
+            DuplicateBudget, ct, text => scanProgress.Report(new ScanProgress(0, 1, text))), ct);
+        foreach (var group in duplicates)
+            foreach (var copy in group.Files.Skip(1))
+                keepers[copy.Path] = group.Keeper.Path;
 
-        var index = new StorageIndex
-        {
-            Units = units,
-            AllFiles = allFiles,
-            FileOwnerUnits = owners,
-            TypeStats = typeStats,
-            DuplicatePaths = duplicates,
-            DuplicateKeepers = keepers,
-            Sampled = sampled,
-        };
+        var index = Assemble(units, allFiles, owners, keepers, sampled, DateTime.Now);
         Cached = index;
+        _skipSaved = false;
+        _ = IndexCache.Save(index);
         return index;
     }
 
-    /// <summary>Enumerates a unit's files, keeping the largest ones per unit.</summary>
+    /// <summary>Adds a unit's files to the index.</summary>
     private static void WalkUnit(string root, IndexUnit unit, List<IndexFile> allFiles,
         List<int> owners, int unitIndex, System.Diagnostics.Stopwatch stopwatch, CancellationToken ct)
     {
@@ -189,18 +199,9 @@ public sealed class StorageIndex
                     else
                     {
                         var fi = new FileInfo(entry);
-                        unit.FilesSeen++;
                         var file = new IndexFile(entry, fi.Length, fi.LastWriteTime);
                         allFiles.Add(file);
                         owners.Add(unitIndex);
-
-                        // Keep the unit's top files bounded by size.
-                        unit.TopFiles.Add(file);
-                        if (unit.TopFiles.Count > MaxFilesPerUnit)
-                        {
-                            unit.TopFiles.Sort((a, b) => b.Bytes.CompareTo(a.Bytes));
-                            unit.TopFiles.RemoveRange(MaxFilesPerUnit, unit.TopFiles.Count - MaxFilesPerUnit);
-                        }
                     }
                 }
                 catch { /* vanished or unreadable */ }
@@ -208,61 +209,73 @@ public sealed class StorageIndex
         }
     }
 
+    // ---------- Keeping the index current ----------
+
     /// <summary>
-    /// Finds byte-identical files: group by size, then verify with hashes
-    /// (bounded). The oldest copy of each group is the keeper; the rest are
-    /// marked as review-worthy duplicates.
+    /// Drops items that were just moved to the Recycle Bin, so views don't keep
+    /// offering them until the next full scan.
     /// </summary>
-    private static (HashSet<string> Duplicates, Dictionary<string, string> Keepers)
-        FindDuplicates(List<IndexFile> files, System.Diagnostics.Stopwatch stopwatch)
+    public static void Forget(IReadOnlyCollection<string> paths)
     {
-        var duplicates = new HashSet<string>();
-        var keepers = new Dictionary<string, string>();
+        if (Cached is not { } index || paths.Count == 0) return;
 
-        var bySize = files
-            .Where(f => f.Bytes >= 1024 && f.Bytes <= 2L * 1024 * 1024 * 1024)
-            .GroupBy(f => f.Bytes)
-            .Where(g => g.Count() > 1);
-
-        using var sha = SHA256.Create();
-        int hashed = 0;
-
-        foreach (var group in bySize)
+        // Walk each path's ancestors instead of comparing every file with every
+        // removed path — either list can be long.
+        var removed = paths.Select(PathRules.Normalize).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        bool isGone(string path)
         {
-            if (stopwatch.Elapsed > WalkBudget.Add(TimeSpan.FromSeconds(40))) break;
-
-            var byHash = new Dictionary<string, List<IndexFile>>();
-            foreach (var file in group)
+            for (var p = PathRules.Normalize(path); ;)
             {
-                if (++hashed > DuplicateHashCap) break;
-                try
-                {
-                    if (CloudFiles.IsOnlineOnly(File.GetAttributes(file.Path))) continue; // hashing would download it
-                    using var stream = File.OpenRead(file.Path);
-                    var hash = Convert.ToBase64String(sha.ComputeHash(stream));
-                    if (!byHash.TryGetValue(hash, out var list))
-                        byHash[hash] = list = new List<IndexFile>();
-                    list.Add(file);
-                }
-                catch { /* locked or vanished */ }
-            }
-
-            foreach (var copies in byHash.Values)
-            {
-                if (copies.Count < 2) continue;
-                var keeper = copies
-                    .OrderBy(f => f.Modified)
-                    .ThenBy(f => f.Path.Length)
-                    .First();
-                foreach (var copy in copies)
-                {
-                    if (copy == keeper) continue;
-                    duplicates.Add(copy.Path);
-                    keepers[copy.Path] = keeper.Path;
-                }
+                if (removed.Contains(p)) return true;
+                int slash = p.LastIndexOf('\\');
+                if (slash <= 0) return false;
+                p = p[..slash];
             }
         }
 
-        return (duplicates, keepers);
+        var freed = new long[index.Units.Count];
+        var files = new List<IndexFile>(index.AllFiles.Count);
+        var owners = new List<int>(index.AllFiles.Count);
+        for (int i = 0; i < index.AllFiles.Count; i++)
+        {
+            int owner = index.FileOwnerUnits[i];
+            if (isGone(index.AllFiles[i].Path))
+            {
+                freed[owner] += index.AllFiles[i].Bytes;
+                continue;
+            }
+            files.Add(index.AllFiles[i]);
+            owners.Add(owner);
+        }
+
+        // Units keep their positions (files refer to them by number); one that
+        // is gone stays as an empty entry and is filtered out by the views.
+        var units = index.Units.Select((u, i) => new IndexUnit
+        {
+            Folder = u.Folder with { Bytes = isGone(u.Path) ? 0 : Math.Max(0, u.Bytes - freed[i]) },
+            Sampled = u.Sampled,
+        }).ToList();
+
+        Cached = Assemble(units, files, owners,
+            index.DuplicateKeepers.Where(d => !isGone(d.Key) && !isGone(d.Value)).ToDictionary(StringComparer.OrdinalIgnoreCase),
+            index.Sampled, index.BuiltAt);
+        _ = IndexCache.Save(Cached);
     }
+
+    internal static StorageIndex Assemble(List<IndexUnit> units, List<IndexFile> files, List<int> owners,
+        Dictionary<string, string> keepers, bool sampled, DateTime builtAt) => new()
+    {
+        Units = units,
+        AllFiles = files,
+        FileOwnerUnits = owners,
+        TypeStats = files
+            .GroupBy(f => f.TypeLabel)
+            .Select(g => new TypeStat(g.Key, g.Count(), g.Sum(f => f.Bytes)))
+            .OrderByDescending(t => t.Bytes)
+            .ToList(),
+        DuplicateKeepers = keepers,
+        DuplicatePaths = keepers.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase),
+        Sampled = sampled,
+        BuiltAt = builtAt,
+    };
 }

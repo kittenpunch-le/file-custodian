@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using System.IO;
-using System.Security.Cryptography;
 
 namespace FileCustodian;
 
@@ -86,15 +85,20 @@ public sealed class CleanupCandidate : INotifyPropertyChanged
     public event PropertyChangedEventHandler? PropertyChanged;
 
     /// <summary>Adapter for the shared recycle-bin checks and deletion helpers.</summary>
-    public FileItem ToFileItem() => new()
+    public FileItem ToFileItem()
     {
-        FullPath = Path,
-        SourceFolder = System.IO.Path.GetDirectoryName(Path) ?? "",
-        IsDirectory = IsDirectory,
-        SizeBytes = IsDirectory ? 0 : Bytes,
-        Modified = Modified,
-        Category = FileCategory.Folder,
-    };
+        var item = new FileItem
+        {
+            FullPath = Path,
+            SourceFolder = System.IO.Path.GetDirectoryName(Path) ?? "",
+            IsDirectory = IsDirectory,
+            SizeBytes = IsDirectory ? 0 : Bytes,
+            Modified = Modified,
+            Category = FileCategory.Folder,
+        };
+        if (IsDirectory) item.SetFolderSize(Bytes);
+        return item;
+    }
 
     public static CleanupCandidate Make(string path, CleanupCategory category, CleanupRisk risk,
                                         string explanation, string consequence, string? keepCopy = null)
@@ -152,6 +156,7 @@ public static class CleanupAdvisor
     private static readonly TimeSpan DuplicateBudget = TimeSpan.FromSeconds(45);
     private const long DuplicateMaxFileBytes = 512L * 1024 * 1024;
     private const long DuplicateMaxFiles = 60_000;
+    private const int DuplicateMaxHashes = 4000;
 
     // Folders never entered when hunting build output / dependencies.
     private static readonly HashSet<string> WalkSkipNames = new(StringComparer.OrdinalIgnoreCase)
@@ -221,6 +226,8 @@ public static class CleanupAdvisor
         Report("Hashing media and documents for duplicates…");
         results.AddRange(Duplicates(progress, ct));
 
+        // "Always ignore" also protects a folder that merely contains an ignored item.
+        results.RemoveAll(c => Exclusions.Affects(c.Path));
         return results;
     }
 
@@ -512,82 +519,34 @@ public static class CleanupAdvisor
 
     private static IEnumerable<CleanupCandidate> Duplicates(IProgress<string> progress, CancellationToken ct)
     {
-        // Group candidate files by size first — different sizes can never match.
-        var bySize = new Dictionary<long, List<string>>();
+        var files = new List<IndexFile>();
         long scanned = 0;
         var stopwatch = System.Diagnostics.Stopwatch.StartNew();
 
         foreach (var root in MediaFolders())
+        foreach (var file in SafeFilesDeep(root))
         {
-            if (stopwatch.Elapsed > DuplicateBudget) break;
-            foreach (var file in SafeFilesDeep(root))
+            ct.ThrowIfCancellationRequested();
+            if (stopwatch.Elapsed > DuplicateBudget || ++scanned > DuplicateMaxFiles) goto collected;
+            try
             {
-                ct.ThrowIfCancellationRequested();
-                if (stopwatch.Elapsed > DuplicateBudget) break;
-                if (++scanned > DuplicateMaxFiles) break;
-
-                try
-                {
-                    var fi = new FileInfo(file);
-                    if (CloudFiles.IsOnlineOnly(fi.Attributes)) continue; // hashing would download it
-                    if (fi.Length < 1024 || fi.Length > DuplicateMaxFileBytes) continue;
-                    if (!MediaExts.Contains(Path.GetExtension(file))) continue;
-                    if (!bySize.TryGetValue(fi.Length, out var list))
-                        bySize[fi.Length] = list = new List<string>();
-                    list.Add(file);
-                }
-                catch { /* vanished */ }
+                if (!MediaExts.Contains(Path.GetExtension(file))) continue;
+                var fi = new FileInfo(file);
+                files.Add(new IndexFile(file, fi.Length, fi.LastWriteTime));
             }
+            catch { /* vanished */ }
         }
+        collected:
 
-        // Within each same-size group, compare content hashes.
-        using var sha = SHA256.Create();
-        long hashed = 0;
-        foreach (var group in bySize.Values)
+        foreach (var group in DuplicateFinder.Find(files, DuplicateMaxFileBytes, DuplicateMaxHashes,
+                     DuplicateBudget - stopwatch.Elapsed, ct, progress.Report))
+        foreach (var copy in group.Files.Skip(1))
         {
-            if (group.Count < 2) continue;
-            if (stopwatch.Elapsed > DuplicateBudget) break;
-
-            var byHash = new Dictionary<string, List<string>>();
-            foreach (var file in group)
-            {
-                ct.ThrowIfCancellationRequested();
-                if (stopwatch.Elapsed > DuplicateBudget) break;
-                if (++hashed > 4000) break;
-                try
-                {
-                    using var stream = File.OpenRead(file);
-                    var hash = Convert.ToBase64String(sha.ComputeHash(stream));
-                    if (!byHash.TryGetValue(hash, out var list))
-                        byHash[hash] = list = new List<string>();
-                    list.Add(file);
-                }
-                catch { /* locked or vanished */ }
-            }
-
-            foreach (var copies in byHash.Values)
-            {
-                if (copies.Count < 2) continue;
-
-                // Keep the oldest copy (shortest path breaks ties); the rest
-                // are identical extras awaiting review.
-                var keeper = copies
-                    .OrderBy(f => { try { return File.GetLastWriteTime(f); } catch { return DateTime.MaxValue; } })
-                    .ThenBy(f => f.Length)
-                    .First();
-
-                foreach (var copy in copies.Where(c => c != keeper))
-                {
-                    long copyBytes = 0;
-                    try { copyBytes = new FileInfo(copy).Length; } catch { /* vanished */ }
-                    progress.Report($"Duplicate found: {Path.GetFileName(copy)}");
-                    yield return CleanupCandidate.Make(copy, CleanupCategory.Duplicates,
-                        CleanupRisk.Review,
-                        $"Byte-for-byte identical to another file ({FileItem.FormatSize(copyBytes)}).",
-                        "Removing one copy frees space with no data loss as long as the kept copy stays. Review which one to keep first.",
-                        keepCopy: keeper);
-                }
-            }
+            yield return CleanupCandidate.Make(copy.Path, CleanupCategory.Duplicates,
+                CleanupRisk.Review,
+                $"Byte-for-byte identical to another file ({FileItem.FormatSize(copy.Bytes)}).",
+                "Removing one copy frees space with no data loss as long as the kept copy stays. Review which one to keep first.",
+                keepCopy: group.Keeper.Path);
         }
     }
 

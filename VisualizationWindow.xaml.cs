@@ -42,6 +42,9 @@ public sealed class TreeNode : INotifyPropertyChanged
     {
         Name = name; Path = path; Icon = icon; Detail = detail; Bytes = bytes;
         IsUnit = isUnit; IsFile = isFile; IsPlaceholder = isPlaceholder; IsDrive = isDrive;
+        // Without a child the tree shows no expander, so nothing could load it.
+        if (!isFile && !isPlaceholder && path.Length > 0)
+            Children.Add(new TreeNode("Measuring…", "", "⏳", isPlaceholder: true));
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -60,7 +63,7 @@ public sealed class TypeRowItem
 }
 
 /// <summary>Row of the ranked-units table.</summary>
-public sealed record RankedRow(string Name, string KindLabel, string Drive, string SizeText, long Bytes);
+public sealed record RankedRow(string Name, string KindLabel, string Drive, string SizeText, long Bytes, string Path);
 
 /// <summary>
 /// Four views over one shared scan index: an expandable directory tree that
@@ -125,9 +128,9 @@ public partial class VisualizationWindow
             BuildRanked();
 
             StatusText.Text =
-                $"{index.Units.Count} logical unit(s), {index.AllFiles.Count:N0} file(s) indexed" +
+                $"{index.Units.Count(IsShown)} logical unit(s), {index.AllFiles.Count:N0} file(s) indexed" +
                 (index.Sampled ? " (sampled)" : "") +
-                $"  •  {index.DuplicatePaths.Count} duplicate file(s)";
+                $"  •  {index.DuplicatePaths.Count} duplicate file(s)  •  {index.AgeText}";
             BuildOverlay.Visibility = Visibility.Collapsed;
         }
         catch (OperationCanceledException)
@@ -173,7 +176,8 @@ public partial class VisualizationWindow
 
     private void UsageTree_Expanded(object sender, RoutedEventArgs e)
     {
-        if (sender is TreeViewItem { DataContext: TreeNode node })
+        // The handler sits on the tree, so the expanded item is the event's source.
+        if (e.OriginalSource is TreeViewItem { DataContext: TreeNode node })
             _ = EnsureLoadedAsync(node);
     }
 
@@ -186,7 +190,7 @@ public partial class VisualizationWindow
         {
             node.Children.Clear();
             foreach (var unit in _index.Units
-                         .Where(u => u.Path.StartsWith(node.Path, StringComparison.OrdinalIgnoreCase))
+                         .Where(u => IsShown(u) && u.Path.StartsWith(node.Path, StringComparison.OrdinalIgnoreCase))
                          .OrderByDescending(u => u.Bytes))
             {
                 node.Children.Add(GetUnitNode(unit));
@@ -196,7 +200,6 @@ public partial class VisualizationWindow
         }
 
         node.Loading = true;
-        node.Children.Add(new TreeNode("Measuring…", "", "⏳", isPlaceholder: true));
         var children = await Task.Run(() => LoadChildren(node.Path));
         node.Children.Clear();
         foreach (var child in children) node.Children.Add(child);
@@ -294,6 +297,7 @@ public partial class VisualizationWindow
     {
         _drill.Clear();
         _treemapNodes = _index!.Units
+            .Where(IsShown)
             .OrderByDescending(u => u.Bytes)
             .Select(GetUnitNode)
             .ToList();
@@ -303,13 +307,15 @@ public partial class VisualizationWindow
 
     private void UpdateTreemapChrome()
     {
+        _selectedTiles.Clear(); // a different level is on screen
+        UpdateSelectionButton();
         TreemapBackButton.IsEnabled = _drill.Count > 0;
         TreemapPathText.Text = _drill.Count == 0
-            ? "All logical units — double-click a tile to look inside it"
+            ? "All logical units — double-click a tile to look inside it, Ctrl+click to select"
             : string.Join("  ›  ", _drill.Reverse().Select(n => n.Name));
     }
 
-    private async void TreemapTile_Click(object sender, MouseButtonEventArgs e, TreeNode node)
+    private async void OpenTile(TreeNode node)
     {
         if (node.IsFile) return;
         await EnsureLoadedAsync(node);
@@ -334,6 +340,23 @@ public partial class VisualizationWindow
     }
 
     private void TreemapCanvas_SizeChanged(object sender, SizeChangedEventArgs e) => RenderTreemap();
+
+    private readonly HashSet<TreeNode> _selectedTiles = new();
+
+    private void MarkSelected(Border tile, TreeNode node)
+    {
+        bool selected = _selectedTiles.Contains(node);
+        tile.BorderThickness = new Thickness(selected ? 3 : 0);
+        tile.SetResourceReference(Border.BorderBrushProperty, "FtTextPrimary");
+    }
+
+    private void UpdateSelectionButton()
+    {
+        DeleteTilesButton.IsEnabled = _selectedTiles.Count > 0;
+        DeleteTilesButton.Content = _selectedTiles.Count > 0
+            ? $"Move {_selectedTiles.Count} selected ({FileItem.FormatSize(_selectedTiles.Sum(n => Math.Max(n.Bytes, 0)))})"
+            : "Move selected to Recycle Bin";
+    }
 
     private void RenderTreemap()
     {
@@ -376,11 +399,20 @@ public partial class VisualizationWindow
                 };
             }
 
-            if (!node.IsFile)
-                border.MouseLeftButtonUp += (_, args) =>
+            border.DataContext = node;
+            border.ContextMenu = (ContextMenu)Resources["NodeMenu"];
+            MarkSelected(border, node);
+            // Only button-down reports a double-click.
+            border.MouseLeftButtonDown += (_, args) =>
+            {
+                if (Keyboard.Modifiers == ModifierKeys.Control)
                 {
-                    if (args.ClickCount == 2) TreemapTile_Click(border, args, node);
-                };
+                    if (!_selectedTiles.Remove(node)) _selectedTiles.Add(node);
+                    MarkSelected(border, node);
+                    UpdateSelectionButton();
+                }
+                else if (args.ClickCount == 2) OpenTile(node);
+            };
 
             TreemapCanvas.Children.Add(border);
         }
@@ -408,15 +440,79 @@ public partial class VisualizationWindow
     private void BuildRanked()
     {
         var rows = _index!.Units
+            .Where(IsShown)
             .OrderByDescending(u => u.Bytes)
             .Select(u => new RankedRow(
                 u.Name,
                 u.KindLabel,
                 System.IO.Path.GetPathRoot(u.Path) ?? "",
                 FileItem.FormatSize(u.Bytes),
-                u.Bytes))
+                u.Bytes,
+                u.Path))
             .ToList();
         RankedGrid.ItemsSource = rows;
+    }
+
+    // ---------- Item actions ----------
+
+    /// <summary>Hides ignored units and ones that were moved to the bin.</summary>
+    private static bool IsShown(IndexUnit unit) => unit.Bytes > 0 && !Exclusions.IsIgnored(unit.Path);
+
+    /// <summary>The path of the row, tile or tree node whose menu was used.</summary>
+    private string? MenuPath(object sender)
+    {
+        var target = (sender as FrameworkElement)?.Parent is ContextMenu { PlacementTarget: FrameworkElement element }
+            ? element
+            : null;
+        string? path = ReferenceEquals(target, RankedGrid)
+            ? (RankedGrid.SelectedItem as RankedRow)?.Path
+            : (target?.DataContext as TreeNode)?.Path;
+        return string.IsNullOrEmpty(path) ? null : path;
+    }
+
+    private void Reveal_Click(object sender, RoutedEventArgs e)
+    {
+        if (MenuPath(sender) is { } path) ShellActions.Reveal(path);
+    }
+
+    private void Uninstall_Click(object sender, RoutedEventArgs e)
+    {
+        if (MenuPath(sender) is { } path) ShellActions.Uninstall(this, path);
+    }
+
+    private void Ignore_Click(object sender, RoutedEventArgs e)
+    {
+        if (MenuPath(sender) is not { } path) return;
+        Exclusions.Add(new[] { path });
+        ShowAfterChange();
+        StatusText.Text = $"Ignoring {path} from now on — undo this in Settings.";
+    }
+
+    private void Delete_Click(object sender, RoutedEventArgs e)
+    {
+        if (MenuPath(sender) is { } path) Delete(new[] { path });
+    }
+
+    private void DeleteTiles_Click(object sender, RoutedEventArgs e) =>
+        Delete(_selectedTiles.Select(n => n.Path).ToList());
+
+    private void Delete(IReadOnlyList<string> paths)
+    {
+        var moved = ConfirmDeleteWindow.Ask(this, paths, "Visualization");
+        if (moved.Count == 0) return;
+        ShowAfterChange();
+        StatusText.Text = $"Moved {moved.Count} item(s) to the Recycle Bin — undo this in History.";
+    }
+
+    /// <summary>Redraws every view from the updated index, starting at the top level.</summary>
+    private void ShowAfterChange()
+    {
+        _index = StorageIndex.Cached ?? _index;
+        _nodeCache.Clear();
+        BuildTree();
+        BuildTreemapRoot();
+        BuildTypeList();
+        BuildRanked();
     }
 
     // ---------- Helpers ----------

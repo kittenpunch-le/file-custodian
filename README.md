@@ -77,6 +77,26 @@ The mode is remembered between runs; switch with the dropdown at the top left.
 - **Temp files**: the 🧹 button opens a Temp Files window listing the items in your user
   temp folder and `C:\Windows\Temp`, with type, size, date, and the same guarded delete
   flow (confirmation screen, Recycle Bin only).
+- **Cleanup recommendations** (beta): suggests caches, old temporary files, build output,
+  old installers and duplicates, each with a reason and a risk level. Build folders are only
+  suggested when a project file next to them shows what they belong to.
+- **History**: what grew or shrank between scans, a free-space chart per drive with an
+  estimate of when it will be full, and every past cleanup. Items that are still in the
+  Recycle Bin can be put back from there.
+- **Recovered space**: files in the Recycle Bin still use disk space, so the app shows what
+  was actually freed separately from what is waiting in the bin.
+- **Visualize**: a treemap, folder tree and file-type breakdown. Double-click a tile to look
+  inside it, Ctrl+click to select, right-click for actions.
+- **Advanced search**: combine conditions on size, age, type, location and more, save
+  searches you use often, and delete or ignore results directly.
+- **Duplicates**: compare identical files side by side and choose which copy to keep. At
+  least one copy always stays.
+- **Always ignore**: right-click an item to leave it out of the lists and recommendations.
+  Undo this in ⚙ Settings.
+- **Uninstall…**: right-click an application or game to start its own uninstaller.
+- **Scheduled scan** (off by default, in ⚙ Settings): a daily or weekly background scan that
+  warns you when a drive is running low. It never deletes anything.
+- **Export**: save the main list, search results or history as CSV or JSON.
 - **Open / Show in Explorer** via double-click or right-click menu.
 - **Safe deletion**: nothing is ever deleted automatically. To delete:
   1. Tick the checkboxes next to the items you want removed.
@@ -96,8 +116,15 @@ dotnet run -c Release
 ```
 Executable: `bin\Release\net10.0-windows\FileCustodian.exe`
 
+Run the tests (these also run on Linux and macOS):
+```powershell
+dotnet test tests/FileCustodian.Tests
+```
+
 ## Safety notes
 - The app never deletes, modifies, or moves files by itself — the only code path that
-  removes anything is the confirmed delete button, which sends items to the Recycle Bin.
-- If a drive doesn't support the Recycle Bin (some network/USB drives), Windows may
-  remove those items permanently; the confirmation dialog warns you before that happens.
+  removes anything is a confirmed delete, which sends items to the Recycle Bin.
+- "Uninstall…" hands over to the program's own uninstaller, which does delete files permanently.
+- Restoring a cleanup never overwrites an existing file.
+- Items on a drive without a Recycle Bin (some network/USB drives), or too big for it, are
+  flagged in the confirmation and skipped.

@@ -22,52 +22,67 @@
         <!-- Toolbar: folders, add/refresh, search, drive meters -->
         <ui:Card Grid.Row="1" Margin="12,4,12,8" Padding="12,10">
             <StackPanel>
+            <!-- The buttons wrap instead of pushing the filters out of view. -->
             <Grid>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
 
-                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                <WrapPanel Grid.Row="0" Grid.ColumnSpan="2" Margin="0,0,0,8">
+                    <WrapPanel.Resources>
+                        <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                            <Setter Property="Margin" Value="8,3,0,3"/>
+                        </Style>
+                    </WrapPanel.Resources>
                     <ComboBox x:Name="ModeBox" Width="160" VerticalAlignment="Center"
                               SelectionChanged="ModeBox_SelectionChanged"
                               ToolTip="Smart: the biggest apps, games and projects on your drives — no setup. Advanced: your own watched folders.">
                         <ComboBoxItem Content="Smart mode" IsSelected="True"/>
                         <ComboBoxItem Content="Advanced mode"/>
                     </ComboBox>
-                    <Button x:Name="AddFolderButton" Content="＋  Add folder" Padding="12,6" Margin="8,0,0,0"
+                    <Button x:Name="AddFolderButton" Content="＋  Add folder" Padding="12,6"
                             Click="AddFolder_Click" ToolTip="Watch another folder (any drive)"/>
-                    <Button x:Name="RefreshButton" Content="⟳  Refresh" Padding="12,6" Margin="8,0,0,0"
+                    <Button x:Name="RefreshButton" Content="⟳  Refresh" Padding="12,6"
                             Click="Refresh_Click"/>
-                    <Button x:Name="CancelScanButton" Content="✕  Cancel scan" Padding="12,6" Margin="8,0,0,0"
+                    <Button x:Name="CancelScanButton" Content="✕  Cancel scan" Padding="12,6"
                             Visibility="Collapsed" Click="CancelScan_Click"
                             ToolTip="Stop the current scan"/>
-                    <Button Content="🗑  Recycle Bin" Padding="12,6" Margin="8,0,0,0"
+                    <Button Content="🗑  Recycle Bin" Padding="12,6"
                             Click="RecycleBin_Click" ToolTip="Open the Recycle Bin in File Explorer"/>
-                    <Button Content="🧹  Temp files" Padding="12,6" Margin="8,0,0,0"
+                    <Button Content="🧹  Temp files" Padding="12,6"
                             Click="TempFiles_Click" ToolTip="Browse temporary files (%TEMP% and C:\Windows\Temp)"/>
-                    <Button Content="🔍  Space hogs" Padding="12,6" Margin="8,0,0,0"
+                    <Button Content="🔍  Space hogs" Padding="12,6"
                             Click="SpaceHogs_Click" ToolTip="Find the folders using up the most space (system folders are skipped)"/>
-                    <Button Content="🧹  Cleanup (beta)" Padding="12,6" Margin="8,0,0,0"
+                    <Button Content="🧹  Cleanup (beta)" Padding="12,6"
                             Click="Cleanup_Click" ToolTip="Beta — recommendations for files that are likely unnecessary. Requires acknowledging the risks before it opens."/>
-                    <Button Content="📈  History" Padding="12,6" Margin="8,0,0,0"
+                    <Button Content="📈  History" Padding="12,6"
                             Click="History_Click" ToolTip="How your storage has changed between scans — what grew, shrank, and how much you've recovered"/>
-                    <Button Content="🗺  Visualize" Padding="12,6" Margin="8,0,0,0"
+                    <Button Content="🗺  Visualize" Padding="12,6"
                             Click="Visualize_Click" ToolTip="Treemap, directory tree, file-type breakdown and ranked units over one shared scan"/>
-                    <Button Content="🔎  Search" Padding="12,6" Margin="8,0,0,0"
+                    <Button Content="🔎  Search" Padding="12,6"
                             Click="Search_Click" ToolTip="Query your storage: size, age, type, location, classification, risk, duplicates, owning app"/>
-                    <Button x:Name="ThemeToggleButton" Content="🌓" Padding="10,6" Margin="8,0,0,0"
+                    <Button Content="👯  Duplicates" Padding="12,6"
+                            Click="Duplicates_Click" ToolTip="Compare identical files side by side and choose which copy to keep"/>
+                    <Button Content="⤓  Export" Padding="12,6"
+                            Click="Export_Click" ToolTip="Save this list as CSV or JSON"/>
+                    <Button Content="⚙  Settings" Padding="12,6"
+                            Click="Settings_Click" ToolTip="Ignored items, scheduled scans and low-space warnings"/>
+                    <Button x:Name="ThemeToggleButton" Content="🌓" Padding="10,6"
                             Click="ThemeToggle_Click" ToolTip="Switch between light and dark mode"/>
-                </StackPanel>
+                </WrapPanel>
 
                 <!-- Watched folder chips (advanced mode) / smart-mode hint -->
-                <TextBlock x:Name="SmartHint" Grid.Column="1" Margin="16,0" VerticalAlignment="Center"
+                <TextBlock x:Name="SmartHint" Grid.Row="1" Grid.Column="0" Margin="2,0,16,0" VerticalAlignment="Center"
                            FontSize="12" Opacity="0.75" TextTrimming="CharacterEllipsis"
                            Visibility="Collapsed" Foreground="{DynamicResource FtTextSecondary}"
                            Text="Showing the biggest apps, games and projects across all your drives — no folders needed. Switch to Advanced mode for your own folders."/>
-                <ScrollViewer x:Name="FolderChipsPanel" Grid.Column="1" VerticalScrollBarVisibility="Disabled"
-                              HorizontalScrollBarVisibility="Auto" Margin="16,0"
+                <ScrollViewer x:Name="FolderChipsPanel" Grid.Row="1" Grid.Column="0" VerticalScrollBarVisibility="Disabled"
+                              HorizontalScrollBarVisibility="Auto" Margin="0,0,16,0"
                               VerticalAlignment="Center">
                     <ItemsControl x:Name="FolderChips">
                         <ItemsControl.ItemsPanel>
@@ -90,7 +105,7 @@
                     </ItemsControl>
                 </ScrollViewer>
 
-                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                     <ComboBox x:Name="CategoryFilter" Width="130" VerticalAlignment="Center"
                               SelectionChanged="CategoryFilter_SelectionChanged"
                               ToolTip="Show only files of one type"/>
@@ -174,6 +189,10 @@
                 <ContextMenu>
                     <MenuItem Header="Open" Click="OpenItem_Click"/>
                     <MenuItem Header="Show in Explorer" Click="RevealItem_Click"/>
+                    <MenuItem Header="Uninstall…" Click="UninstallItem_Click"
+                              ToolTip="Start the program's own uninstaller (or Steam's, for games)"/>
+                    <MenuItem Header="Always ignore" Click="IgnoreItem_Click"
+                              ToolTip="Never list or recommend this again (undo in Settings)"/>
                     <Separator/>
                     <MenuItem Header="Auto-size columns" Click="AutoSizeColumns_Click"
                               ToolTip="Fit every column to its contents"/>

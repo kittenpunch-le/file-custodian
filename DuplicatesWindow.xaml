@@ -1,0 +1,117 @@
+<ui:FluentWindow x:Class="FileCustodian.DuplicatesWindow"
+        Icon="app.ico"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+        Title="Duplicate files"
+        Width="1120" Height="720"
+        MinWidth="820" MinHeight="520"
+        WindowStartupLocation="CenterOwner">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <ui:TitleBar Grid.Row="0" Title="Duplicate files"/>
+
+        <ui:Card Grid.Row="1" Margin="12,4,12,8" Padding="12,10">
+            <StackPanel>
+                <TextBlock FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource FtTextSecondary}"
+                           Text="Files with exactly the same content in your personal and watched folders. Tick the copies to remove; at least one copy of every file is always kept."/>
+                <WrapPanel Margin="0,8,0,0">
+                    <TextBlock Text="In every group, keep" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource FtTextPrimary}"/>
+                    <Button Content="Oldest" Padding="12,5" Margin="0,0,6,0" Click="KeepOldest_Click"/>
+                    <Button Content="Newest" Padding="12,5" Margin="0,0,6,0" Click="KeepNewest_Click"/>
+                    <Button Content="The one in a folder…" Padding="12,5" Margin="0,0,16,0" Click="KeepFolder_Click"
+                            ToolTip="Tick the other copies wherever a copy exists in the folder you choose"/>
+                    <Button Content="Clear" Padding="12,5" Margin="0,0,6,0" Click="Clear_Click"/>
+                    <Button x:Name="ScanButton" Content="⟳  Re-scan" Padding="12,5" Click="Scan_Click"/>
+                </WrapPanel>
+            </StackPanel>
+        </ui:Card>
+
+        <Grid Grid.Row="2" Margin="12,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="360"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <ListBox x:Name="GroupList" Background="Transparent" SelectionChanged="GroupList_SelectionChanged"
+                     HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <!-- The stock selected row is solid accent, which hides our text colours. -->
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ListBoxItem">
+                                    <Border x:Name="Row" Padding="10,6" Background="Transparent" CornerRadius="4"
+                                            BorderThickness="3,0,0,0" BorderBrush="Transparent">
+                                        <ContentPresenter/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter TargetName="Row" Property="Background" Value="{DynamicResource FtChipBackground}"/>
+                                            <Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource FtChartLine}"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </ListBox.ItemContainerStyle>
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Margin="2,3">
+                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                       Foreground="{DynamicResource FtTextPrimary}"/>
+                            <TextBlock Text="{Binding Summary}" FontSize="11" Foreground="{DynamicResource FtTextSecondary}"/>
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+            <ScrollViewer Grid.Column="1" Margin="12,0,0,0" VerticalScrollBarVisibility="Auto">
+                <ItemsControl x:Name="CopyList">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Width="330" Margin="0,0,10,10" Padding="12" CornerRadius="6" BorderThickness="1"
+                                    BorderBrush="{DynamicResource FtOverlayBorder}">
+                                <StackPanel>
+                                    <Grid Height="180" Background="{DynamicResource FtChipBackground}">
+                                        <TextBlock Text="{Binding Emoji}" FontSize="48" HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center" Foreground="{DynamicResource FtTextSecondary}"/>
+                                        <Image Source="{Binding Preview}" Stretch="Uniform"/>
+                                    </Grid>
+                                    <TextBlock Text="{Binding File.Name}" Margin="0,8,0,0" FontWeight="SemiBold"
+                                               TextTrimming="CharacterEllipsis" Foreground="{DynamicResource FtTextPrimary}"/>
+                                    <TextBlock Text="{Binding Folder}" FontSize="11" TextWrapping="Wrap"
+                                               ToolTip="{Binding File.Path}" Foreground="{DynamicResource FtTextSecondary}"/>
+                                    <TextBlock Text="{Binding ModifiedText}" FontSize="11" Margin="0,2,0,8" Foreground="{DynamicResource FtTextSecondary}"/>
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Content="Show" Padding="10,4" Click="Reveal_Click"/>
+                                        <CheckBox Content="Remove this copy" IsChecked="{Binding Remove, Mode=TwoWay}"
+                                                  Foreground="{DynamicResource FtTextPrimary}"/>
+                                    </DockPanel>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Grid>
+
+        <DockPanel Grid.Row="3" Margin="12,8,12,12">
+            <Button x:Name="RemoveButton" DockPanel.Dock="Right" Content="Move ticked copies to Recycle Bin"
+                    Padding="14,6" IsEnabled="False" Click="Remove_Click"/>
+            <ProgressBar x:Name="ScanBar" DockPanel.Dock="Right" Width="140" Height="6" Margin="0,0,12,0"
+                         IsIndeterminate="True" Visibility="Collapsed"/>
+            <TextBlock x:Name="StatusText" VerticalAlignment="Center" FontSize="12" TextTrimming="CharacterEllipsis"
+                       Foreground="{DynamicResource FtTextSecondary}"/>
+        </DockPanel>
+    </Grid>
+</ui:FluentWindow>

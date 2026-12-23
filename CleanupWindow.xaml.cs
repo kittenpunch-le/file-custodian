@@ -4,7 +4,6 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using Microsoft.VisualBasic.FileIO;
 
 namespace FileCustodian;
 
@@ -329,59 +328,30 @@ public partial class CleanupWindow
                 : $"Moving {p.Done + 1} of {targets.Count}: {p.Name}";
         });
 
-        var (succeeded, failed) = await Task.Run(() =>
+        // The preview counts the affected files for the log; confirming
+        // instantly must not record zero.
+        if (_previewTask is not null)
         {
-            var ok = new List<CleanupCandidate>();
-            var bad = 0;
-            foreach (var item in targets)
-            {
-                progress.Report((ok.Count + bad, item.Name));
-                try
-                {
-                    if (item.IsDirectory)
-                        FileSystem.DeleteDirectory(item.Path,
-                            UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
-                    else
-                        FileSystem.DeleteFile(item.Path,
-                            UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
-                    ok.Add(item);
-                }
-                catch
-                {
-                    bad++;
-                }
-            }
-            return (ok, bad);
-        });
+            try { await _previewTask; }
+            catch { /* a failed count must not block the move */ }
+        }
+
+        // The candidate's size was measured during the analysis.
+        var byItem = targets.ToDictionary(t => t.ToFileItem());
+        string describe(IReadOnlyList<FileItem> moved) => string.Join(", ", moved
+            .GroupBy(i => byItem[i].CategoryLabel)
+            .OrderByDescending(g => g.Count())
+            .Select(g => g.Key)
+            .Take(3));
+        var result = await Task.Run(() => CleanupService.Move(
+            byItem.Keys.ToList(), "Cleanup recommendations", describe, progress, _lastPreviewFiles));
+        var succeeded = result.Moved.Select(i => byItem[i]).ToList();
+        int failed = result.Failed;
 
         foreach (var item in succeeded)
         {
             item.PropertyChanged -= Item_PropertyChanged;
             _items.Remove(item);
-        }
-
-        // Count what came back and feed it to the storage history.
-        long recovered = succeeded.Sum(i => i.Bytes);
-        if (recovered > 0)
-            HistoryStore.LogRecovered(recovered, "Cleanup recommendations");
-
-        // Record the operation itself so it can be reviewed (and its items
-        // restored from the Recycle Bin) later. Wait for the preview's file
-        // count first — confirming instantly would otherwise log zero files.
-        if (_previewTask is not null)
-        {
-            try { await _previewTask; }
-            catch { /* a failed count must not block the log */ }
-        }
-        if (succeeded.Count > 0)
-        {
-            string detail = string.Join(", ", succeeded
-                .GroupBy(i => i.CategoryLabel)
-                .OrderByDescending(g => g.Count())
-                .Select(g => g.Key)
-                .Take(3));
-            HistoryStore.LogCleanupAction("Cleanup recommendations", succeeded.Count,
-                _lastPreviewFiles, recovered, detail);
         }
 
         var moved = succeeded.Count;
@@ -395,7 +365,7 @@ public partial class CleanupWindow
 
         UpdateStatus();
         StatusText.Text = failed == 0
-            ? $"Moved {moved} item(s) to the Recycle Bin — {FileItem.FormatSize(recovered)} recovered."
+            ? $"Moved {moved} item(s) ({FileItem.FormatSize(result.Bytes)}) to the Recycle Bin — empty it to free the space."
             : $"Moved {moved} item(s); {failed} could not be removed (in use?).";
     }
 
@@ -425,6 +395,19 @@ public partial class CleanupWindow
                 // Ignore launch failures.
             }
         }
+    }
+
+    private void IgnoreItem_Click(object sender, RoutedEventArgs e)
+    {
+        var picked = CleanupGrid.SelectedItems.Cast<CleanupCandidate>().ToList();
+        if (picked.Count == 0) return;
+        Exclusions.Add(picked.Select(i => i.Path));
+        foreach (var item in picked)
+        {
+            item.PropertyChanged -= Item_PropertyChanged;
+            _items.Remove(item);
+        }
+        StatusText.Text = $"Ignoring {picked.Count} item(s) from now on — undo this in Settings.";
     }
 
     private static void OpenInShell(string path)

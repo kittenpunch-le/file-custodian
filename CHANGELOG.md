@@ -3,6 +3,31 @@
 All notable changes to File Custodian are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **Undo a cleanup**: every item moved to the Recycle Bin is now recorded. History → Cleanups lists each cleanup, shows which items are still in the bin, and puts them back where they were. A restore never overwrites a file that has since taken the same place.
+- **Always ignore**: right-click an item to leave it out of the lists and the cleanup recommendations for good. Ignored items are managed in the new ⚙ Settings window.
+- **Free space over time**: History → Free space charts each drive and estimates when it will be full at the current rate.
+- **Duplicate review** (Duplicates button): shows identical files side by side with previews, and can keep the oldest, the newest or the copy in a chosen folder. At least one copy is always kept, and copies are compared again just before anything is moved.
+- **Delete, ignore and uninstall from Search and Visualize**: both windows were read-only. Search results can be multi-selected; treemap tiles are selected with Ctrl+click.
+- **Uninstall…**: starts the program's own uninstaller (or Steam's) for applications and games.
+- **Scheduled scan and low-space warning** (off by default): Windows Task Scheduler runs a daily or weekly scan that adds to the history and warns when a drive is low or will be full within two weeks. It never deletes anything.
+- **Export to CSV or JSON** from the main list, search results and history.
+- **Saved searches** in Advanced search.
+- **Tests**: `dotnet test tests/FileCustodian.Tests`.
+
+### Changed
+- **Honest recovered space**: moving files to the Recycle Bin doesn't free any space until the bin is emptied. The app now shows what was actually freed separately from what is still in the bin.
+- **Faster Search and Visualize**: the index is kept on disk for up to 7 days, with its age shown and a Re-scan button.
+- The main toolbar wraps, so the type filter and search box are visible at the default window size.
+
+### Fixed
+- **Cleanup recommendations suggested files that programs need**: any folder named `bin`, `obj`, `target` or similar counted as build output, including those of installed programs. A folder now needs evidence, such as a project file beside it. Temporary files must be at least 48 hours old to be recommended.
+- **Cleanup estimates in smart scan** counted parts of installed applications as removable.
+- **Visualize**: double-clicking a treemap tile did nothing, and the folder tree could not be expanded.
+- **History**: the "compared with" label was hidden behind its drop-down.
+
 ## [1.1.1a] - 2026-12-13
 
 Bug-sweep release over 1.1.1. No new features.

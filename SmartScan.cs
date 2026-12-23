@@ -29,7 +29,7 @@ public enum FolderKind
 public sealed record SmartChild(string Name, long Bytes, string Label, bool Cleanup);
 
 /// <summary>A detected logical storage unit: an app, project, or collection.</summary>
-public sealed class SmartFolder
+public sealed record SmartFolder
 {
     public required string Path { get; init; }
     public required long Bytes { get; init; }

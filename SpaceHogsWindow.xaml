@@ -53,6 +53,8 @@
             <DataGrid.ContextMenu>
                 <ContextMenu>
                     <MenuItem Header="Show in Explorer" Click="RevealItem_Click"/>
+                    <MenuItem Header="Uninstall…" Click="UninstallItem_Click"
+                              ToolTip="Start the program's own uninstaller (or Steam's, for games)"/>
                 </ContextMenu>
             </DataGrid.ContextMenu>
         </DataGrid>
