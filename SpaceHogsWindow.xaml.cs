@@ -151,6 +151,8 @@ public partial class SpaceHogsWindow
             $"{name}  —  {folder.KindLabel} · {FileItem.FormatSize(folder.Bytes)} · confidence {folder.Confidence}/100";
 
         var advice = folder.Recommendation;
+        if (folder.Reasons.Count > 0) advice = $"Detected from: {string.Join(", ", folder.Reasons)}.  {advice}";
+        if (folder.Caution is not null) advice += $"  Note: {folder.Caution}.";
         if (folder.CleanupBytes > 0)
             advice += $"  Potential cleanup: {FileItem.FormatSize(folder.CleanupBytes)} of regenerable components (shown in amber).";
         BreakdownAdvice.Text = advice;

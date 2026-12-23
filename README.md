@@ -7,13 +7,16 @@ Coded with help from Qwen4-35B-A3B on local hardware. Available under Apache 2.0
 
 ## Modes
 - **Smart mode** (default): no folders to add — File Custodian scans every drive and
-  shows its **logical storage units**: installed applications, Steam games, dev
-  projects, media projects, AI model collections, virtual machines and other
-  self-contained units — ranked by size, labelled with what they are, with the same
-  summaries, selection tools, and guarded deletion as everywhere else. System areas
-  (Windows, Program Files, hidden files, junctions) are skipped - a Steam install inside Program Files is the one exception, and its
-  games are still detected - and a Cancel button stops a scan at any time - a progress bar in
-  the status bar shows while a search is running.
+  shows its **logical storage units**, ranked by size: installed programs, games, projects,
+  photo, video and music collections, AI models, virtual machines, phone backups and more.
+  - Names come from Windows, Steam, Epic and GOG install records where there are any.
+    Otherwise several clues are weighed together, and the summary panel shows which ones.
+  - Big files that belong to no unit appear as "Other files in this folder", so large
+    amounts of space don't go unmentioned.
+  - Program Files is listed for its size, but programs there can only be uninstalled.
+    Windows and ProgramData are not scanned.
+  - A Cancel button stops a scan at any time, and a progress bar in the status bar shows
+    while a search is running.
 - **Advanced mode**: the classic behaviour — list the items in your Downloads folder
   and any folders you add, with chips, search, and category filters.
 The mode is remembered between runs; switch with the dropdown at the top left.
@@ -57,19 +60,12 @@ The mode is remembered between runs; switch with the dropdown at the top left.
   and used/total capacity. Hover a meter for used/free detail. Refreshes with F5.
 - **Space hogs**: the 🔍 button scans your drives for the folders using up the most
   space. Two modes:
-  - **Smart folders** (default) detects *logical* storage units instead of overlapping
-    directories: installed applications (registry install locations and exe/dll
-    signatures), Steam games, git repos, JavaScript/Python/Visual Studio/Rust/Unreal/
-    Unity projects, media projects, AI model collections, virtual machines, caches.
-    Each folder gets a confidence score; component folders (node_modules, bin/obj,
-    caches) are folded into their project instead of listed separately, and containers
-    holding several projects are skipped in favour of the projects themselves.
-    Selecting a result shows a component breakdown with percentage bars, a potential
-    cleanup estimate (regenerable parts in amber), and a removal recommendation
-    (uninstaller for apps, Steam for games, review for projects).
+  - **Smart folders** (default) lists the same logical units as smart mode, with a
+    confidence score. Select one to see why it was recognised, what it consists of, a
+    potential cleanup estimate (regenerable parts in amber) and how best to remove it.
   - **All folders** is the traditional recursive size ranking.
-  System and critical locations (Windows, Program Files, ProgramData, Recycle Bin,
-  top-level hidden folders, junctions) are never entered or counted, and root system
+  System and critical locations (Windows, ProgramData, Recycle Bin, top-level hidden
+  folders, junctions) are never entered or counted (All folders also leaves out Program Files), and root system
   files (pagefile etc.) are excluded. Scans run in the background with progress and a
   Cancel button; double-click a result to open it.
 - **Recycle Bin**: the 🗑 button opens the Windows Recycle Bin so you can restore or
@@ -124,6 +120,12 @@ dotnet test tests/FileCustodian.Tests
 ## Safety notes
 - The app never deletes, modifies, or moves files by itself — the only code path that
   removes anything is a confirmed delete, which sends items to the Recycle Bin.
+- Some things can't be deleted from any window, whatever is selected: Windows and its boot
+  files, Program Files, ProgramData, installed programs and games that have an uninstaller,
+  other users' files, your personal folders themselves, and stored keys and passwords.
+  The confirmation says why each one is skipped.
+- Virtual machines, phone backups, Git repositories, program data and personal collections
+  can be deleted, but come with a warning first.
 - "Uninstall…" hands over to the program's own uninstaller, which does delete files permanently.
 - Restoring a cleanup never overwrites an existing file.
 - Items on a drive without a Recycle Bin (some network/USB drives), or too big for it, are

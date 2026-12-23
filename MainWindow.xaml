@@ -180,7 +180,7 @@
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
                 <DataGridTextColumn x:Name="NameColumn" Header="Name" Binding="{Binding Name}" Width="*" SortMemberPath="Name"/>
-                <DataGridTextColumn x:Name="TypeColumn" Header="Type" Binding="{Binding TypeLabel}" Width="120" SortMemberPath="TypeLabel"/>
+                <DataGridTextColumn x:Name="TypeColumn" Header="Type" Binding="{Binding TypeLabel}" Width="180" SortMemberPath="TypeLabel"/>
                 <DataGridTextColumn x:Name="SizeColumn" Header="Size" Binding="{Binding SizeText}" Width="90" SortMemberPath="SortSizeBytes"/>
                 <DataGridTextColumn x:Name="ModifiedColumn" Header="Modified" Binding="{Binding ModifiedText}" Width="150" SortMemberPath="Modified"/>
                 <DataGridTextColumn x:Name="FolderColumn" Header="Folder" Binding="{Binding SourceFolder}" Width="210" SortMemberPath="SourceFolder"/>

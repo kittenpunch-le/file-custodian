@@ -38,7 +38,7 @@ public static class CleanupService
             progress?.Report((moved.Count + failed, item.Name));
             try
             {
-                if (ProtectedPaths.IsProtected(item.FullPath))
+                if ((item.DeleteBlock ?? DeletionGuard.WhyBlocked(item.FullPath)) is not null)
                 {
                     failed++;
                     continue;

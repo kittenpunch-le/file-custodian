@@ -227,7 +227,7 @@ public static class CleanupAdvisor
         results.AddRange(Duplicates(progress, ct));
 
         // "Always ignore" also protects a folder that merely contains an ignored item.
-        results.RemoveAll(c => Exclusions.Affects(c.Path));
+        results.RemoveAll(c => Exclusions.Affects(c.Path) || DeletionGuard.WhyBlocked(c.Path) is not null);
         return results;
     }
 

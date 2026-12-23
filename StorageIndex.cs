@@ -133,6 +133,7 @@ public sealed class StorageIndex
         // Biggest units first: if a budget cuts the walk short, the folders
         // that matter most are still fully represented.
         var ordered = scan.Folders.OrderByDescending(f => f.Bytes).ToList();
+        var unitPaths = ordered.Select(f => f.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
         for (int i = 0; i < ordered.Count; i++)
         {
             var unit = new IndexUnit { Folder = ordered[i] };
@@ -145,7 +146,7 @@ public sealed class StorageIndex
                 continue; // unit is still listed, just without a file sample
             }
             int unitNumber = i;
-            await Task.Run(() => WalkUnit(unit.Path, unit, allFiles, owners, unitNumber, stopwatch, ct), ct);
+            await Task.Run(() => WalkUnit(unit.Path, unit, unitPaths, allFiles, owners, unitNumber, stopwatch, ct), ct);
             sampled |= unit.Sampled;
         }
 
@@ -164,12 +165,14 @@ public sealed class StorageIndex
         return index;
     }
 
-    /// <summary>Adds a unit's files to the index.</summary>
-    private static void WalkUnit(string root, IndexUnit unit, List<IndexFile> allFiles,
+    /// <summary>Adds a unit's files to the index, except those of units nested inside it.</summary>
+    private static void WalkUnit(string root, IndexUnit unit, HashSet<string> unitPaths, List<IndexFile> allFiles,
         List<int> owners, int unitIndex, System.Diagnostics.Stopwatch stopwatch, CancellationToken ct)
     {
         var stack = new Stack<(string Dir, int Depth)>();
         stack.Push((root, 0));
+        // "Other files" of a whole drive are the loose ones in its root.
+        int maxDepth = PathRules.Parent(root).Length == 0 ? 0 : WalkDepth;
 
         while (stack.Count > 0)
         {
@@ -194,7 +197,7 @@ public sealed class StorageIndex
 
                     if ((attrs & FileAttributes.Directory) != 0)
                     {
-                        if (depth < WalkDepth) stack.Push((entry, depth + 1));
+                        if (depth < maxDepth && !unitPaths.Contains(entry)) stack.Push((entry, depth + 1));
                     }
                     else
                     {

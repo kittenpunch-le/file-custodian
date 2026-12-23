@@ -453,6 +453,9 @@ public partial class MainWindow
                         Modified = Directory.GetLastWriteTime(folder.Path),
                         Category = FileCategory.Folder,
                         KindLabel = folder.KindLabel,
+                        DeleteBlock = folder.DeleteBlock,
+                        Caution = folder.Caution,
+                        Reasons = folder.Reasons,
                     };
                     item.SetFolderSize(folder.Bytes); // the scan already measured it
                     item.PropertyChanged += Item_PropertyChanged;
@@ -601,6 +604,10 @@ public partial class MainWindow
         var visible = VisibleItems().ToList();
         if (visible.Count == 0) return;
 
+        // Installed programs and the like can't be deleted here anyway.
+        visible.RemoveAll(i => i.DeleteBlock is not null && !i.IsSelected);
+        if (visible.Count == 0) return;
+
         // Toggle: if everything visible is already selected, clear instead.
         bool allSelected = visible.All(i => i.IsSelected);
         foreach (var item in visible)
@@ -659,10 +666,18 @@ public partial class MainWindow
 
     // ---------- Guarded deletion ----------
 
-    private void DeleteSelected_Click(object sender, RoutedEventArgs e)
+    private async void DeleteSelected_Click(object sender, RoutedEventArgs e)
     {
         var selected = _items.Where(i => i.IsSelected).ToList();
         if (selected.Count == 0) return;
+
+        // System files, installed programs and the like stay, whatever was ticked.
+        DeleteSelectedButton.IsEnabled = false;
+        var blocked = await Task.Run(() => selected
+            .Select(i => (Item: i, Reason: i.DeleteBlock ?? DeletionGuard.WhyBlocked(i.FullPath)))
+            .Where(b => b.Reason is not null).ToList());
+        UpdateStatus();
+        selected = selected.Except(blocked.Select(b => b.Item)).ToList();
 
         // Split off anything the Recycle Bin can't take (too big for the bin,
         // or the drive has no bin). Moving those would delete them permanently,
@@ -682,19 +697,28 @@ public partial class MainWindow
             : "None of the selected items can be moved to the Recycle Bin — " +
               "see the warning below. They have not been touched.";
 
+        var warnings = new List<string>();
+        void warn(string heading, IReadOnlyCollection<string> lines)
+        {
+            if (lines.Count > 0)
+                warnings.Add($"{heading}\n" + string.Join("\n", lines.Take(5)) +
+                             (lines.Count > 5 ? $"\n…and {lines.Count - 5} more" : ""));
+        }
+        warn($"{blocked.Count} protected item(s) will be skipped:",
+            blocked.Select(b => $"{b.Item.Name} — {b.Reason}").ToList());
+        warn("Check before you continue:", movable
+            .Select(i => (i.Name, Caution: i.Caution ?? DeletionGuard.Caution(i.FullPath)))
+            .Where(c => c.Caution is not null).Select(c => $"{c.Name} — {c.Caution}").ToList());
         if (tooBig.Count > 0)
         {
             var names = string.Join(", ", tooBig.Take(5).Select(i => i.Name))
                         + (tooBig.Count > 5 ? $" and {tooBig.Count - 5} more" : "");
-            DeleteWarningText.Text =
-                $"⚠  {tooBig.Count} item(s) too large for the Recycle Bin (or on a drive " +
-                $"without one) will be skipped — moving them would delete them permanently: {names}";
-            DeleteWarningText.Visibility = Visibility.Visible;
+            warnings.Add(
+                $"{tooBig.Count} item(s) too large for the Recycle Bin (or on a drive " +
+                $"without one) will be skipped — moving them would delete them permanently: {names}");
         }
-        else
-        {
-            DeleteWarningText.Visibility = Visibility.Collapsed;
-        }
+        DeleteWarningText.Text = "⚠  " + string.Join("\n\n", warnings);
+        DeleteWarningText.Visibility = warnings.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
         DeletePreviewList.ItemsSource = movable
             .Select(i => $"{i.Emoji}  {i.Name}   ({i.SizeText})   —   {i.SourceFolder}")

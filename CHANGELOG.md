@@ -6,6 +6,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow 
 ## [Unreleased]
 
 ### Added
+- **More kinds of storage recognised**: Epic, GOG, Xbox and other games; Go, Java/Android, PHP, Ruby, C/C++, Flutter and Godot projects; photo, video, music and document collections; emulator games, disk images, installers and archives; WSL/Docker disks, phone backups, package caches, developer tools and per-program data. Installed programs and games show their real names, and the summary panel shows what each type was detected from.
+- **Program Files in smart mode**: programs there are now listed, for uninstalling only.
+- **Protected items**: one check now guards every delete in the app. Windows and boot files, Program Files, ProgramData, installed programs and games, other users' files, personal folders themselves and stored keys can't be moved to the Recycle Bin, and the confirmation says why. Virtual machines, phone backups, Git repositories, program data and personal collections come with a warning.
 - **Undo a cleanup**: every item moved to the Recycle Bin is now recorded. History → Cleanups lists each cleanup, shows which items are still in the bin, and puts them back where they were. A restore never overwrites a file that has since taken the same place.
 - **Always ignore**: right-click an item to leave it out of the lists and the cleanup recommendations for good. Ignored items are managed in the new ⚙ Settings window.
 - **Free space over time**: History → Free space charts each drive and estimates when it will be full at the current rate.
@@ -18,11 +21,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow 
 - **Tests**: `dotnet test tests/FileCustodian.Tests`.
 
 ### Changed
+- **Smart scan rewritten**: it weighs several clues instead of taking the first match, and keeps a program or project together while splitting folders that merely hold several things. The first history comparison after updating will show some items as new or gone because of this.
 - **Honest recovered space**: moving files to the Recycle Bin doesn't free any space until the bin is emptied. The app now shows what was actually freed separately from what is still in the bin.
 - **Faster Search and Visualize**: the index is kept on disk for up to 7 days, with its age shown and a Re-scan button.
 - The main toolbar wraps, so the type filter and search box are visible at the default window size.
 
 ### Fixed
+- **Smart scan left out large amounts of data**: once a folder contained one recognised item, everything else in it was ignored. It is now listed, either by itself or as "Other files in this folder".
+- **Smart scan mislabelled folders**: Unity projects as Visual Studio projects, .NET web apps as JavaScript projects, programs that ship a `requirements.txt` as Python projects, and video folders holding one model file as AI collections.
+- **Online-only OneDrive files** no longer count as used disk space in smart scan.
 - **Cleanup recommendations suggested files that programs need**: any folder named `bin`, `obj`, `target` or similar counted as build output, including those of installed programs. A folder now needs evidence, such as a project file beside it. Temporary files must be at least 48 hours old to be recommended.
 - **Cleanup estimates in smart scan** counted parts of installed applications as removable.
 - **Visualize**: double-clicking a treemap tile did nothing, and the folder tree could not be expanded.

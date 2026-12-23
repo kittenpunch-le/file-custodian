@@ -21,6 +21,13 @@ public sealed partial class FileItem : INotifyPropertyChanged
     /// </summary>
     public string? KindLabel { get; init; }
 
+    /// <summary>Why this may not be deleted, when a scan already found out; null otherwise.</summary>
+    public string? DeleteBlock { get; init; }
+    /// <summary>What to consider before deleting this, or null.</summary>
+    public string? Caution { get; init; }
+    /// <summary>Why the smart scan gave this its type.</summary>
+    public IReadOnlyList<string> Reasons { get; init; } = Array.Empty<string>();
+
     public string TypeLabel => KindLabel ?? (IsDirectory ? "Folder" : Catalog.GetLabel(Category));
     public string Emoji => IsDirectory ? "📁" : Catalog.GetEmoji(Category);
 

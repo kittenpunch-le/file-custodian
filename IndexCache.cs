@@ -10,7 +10,7 @@ namespace FileCustodian;
 /// </summary>
 public static class IndexCache
 {
-    private const int FormatVersion = 1;
+    private const int FormatVersion = 2;
     private static readonly TimeSpan MaxAge = TimeSpan.FromDays(7);
     private static readonly object Gate = new();
 

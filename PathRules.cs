@@ -5,6 +5,20 @@ public static class PathRules
 {
     public static string Normalize(string path) => path.Replace('/', '\\').TrimEnd('\\');
 
+    /// <summary>The last segment: "C:\Games\Big" → "Big".</summary>
+    public static string Leaf(string path)
+    {
+        path = Normalize(path);
+        return path[(path.LastIndexOf('\\') + 1)..];
+    }
+
+    /// <summary>Everything before the last segment, or "" for a drive.</summary>
+    public static string Parent(string path)
+    {
+        path = Normalize(path);
+        return path[..Math.Max(path.LastIndexOf('\\'), 0)];
+    }
+
     /// <summary>True when <paramref name="path"/> is <paramref name="root"/> or lies below it.</summary>
     public static bool IsSameOrInside(string path, string root)
     {

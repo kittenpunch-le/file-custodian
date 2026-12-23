@@ -11,7 +11,7 @@ namespace FileCustodian;
 public readonly record struct SnapshotEntry(string Path, string Name, string KindLabel, long Bytes)
 {
     public static SnapshotEntry From(SmartFolder folder) => new(
-        folder.Path, System.IO.Path.GetFileName(folder.Path.TrimEnd('\\', '/')), folder.KindLabel, folder.Bytes);
+        folder.Path, PathRules.Leaf(folder.Path), folder.KindLabel, folder.Bytes);
 }
 
 /// <summary>A folder/unit compared between two scans.</summary>

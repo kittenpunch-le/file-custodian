@@ -47,11 +47,12 @@ public partial class ConfirmDeleteWindow
 
     private async Task PrepareAsync(IReadOnlyList<string> paths)
     {
-        var (movable, skipped, programs) = await Task.Run(() =>
+        var (movable, skipped, cautions) = await Task.Run(() =>
         {
             var ok = new List<FileItem>();
             var no = new List<string>();
-            var installed = new List<string>();
+            var careful = new List<string>();
+            var units = StorageIndex.Cached?.Units.ToLookup(u => u.Path, u => u.Folder, StringComparer.OrdinalIgnoreCase);
             foreach (var path in paths)
             {
                 try
@@ -62,17 +63,18 @@ public partial class ConfirmDeleteWindow
                         : FileItem.FromFile(path, folder);
                     if (item.IsDirectory) item.SetFolderSize(FolderSizer.Collect(path));
 
-                    if (ProtectedPaths.IsProtected(path)) no.Add($"{path} — protected location");
+                    var unit = units?[path].FirstOrDefault();
+                    if ((unit?.DeleteBlock ?? DeletionGuard.WhyBlocked(path)) is { } reason) no.Add($"{path} — {reason}");
                     else if (!RecycleBin.CanSend(item)) no.Add($"{path} — too large for the Recycle Bin");
                     else
                     {
                         ok.Add(item);
-                        if (item.IsDirectory && InstalledApps.FindUninstaller(path) is { } app) installed.Add(app.AppName);
+                        if ((unit?.Caution ?? DeletionGuard.Caution(path)) is { } caution) careful.Add($"{item.Name} — {caution}");
                     }
                 }
                 catch { no.Add($"{path} — no longer there, or access denied"); }
             }
-            return (ok, no, installed);
+            return (ok, no, careful);
         });
 
         _movable = movable;
@@ -85,8 +87,8 @@ public partial class ConfirmDeleteWindow
         var warnings = new List<string>();
         if (skipped.Count > 0)
             warnings.Add($"{skipped.Count} item(s) will be skipped:\n" + Summarize(skipped, "\n"));
-        if (programs.Count > 0)
-            warnings.Add($"Installed program(s) — better removed with their uninstaller: {Summarize(programs, ", ")}");
+        if (cautions.Count > 0)
+            warnings.Add("Check before you continue:\n" + Summarize(cautions, "\n"));
         WarningText.Text = "⚠  " + string.Join("\n", warnings);
         WarningText.Visibility = warnings.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 

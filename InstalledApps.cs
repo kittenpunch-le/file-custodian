@@ -1,22 +1,16 @@
 using System.IO;
 using System.Text.RegularExpressions;
-using Microsoft.Win32;
 
 namespace FileCustodian;
 
 /// <summary>How to remove one program the way its vendor intended.</summary>
-/// <param name="Command">Program or steam:// link to start.</param>
-public sealed record Uninstaller(string AppName, string Command, string Arguments);
+/// <param name="Command">Program or link to start.</param>
+/// <param name="ViaLauncher">True when the command only opens the store app that manages the program.</param>
+public sealed record Uninstaller(string AppName, string Command, string Arguments, bool ViaLauncher = false);
 
-/// <summary>Finds the official uninstaller for a folder: Steam's for games, else the registered one.</summary>
+/// <summary>Finds the official uninstaller for a folder: Steam's for games, else the one in the <see cref="InstallCatalog"/>.</summary>
 public static partial class InstalledApps
 {
-    private static readonly string[] UninstallKeys =
-    {
-        @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall",
-        @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall",
-    };
-
     [GeneratedRegex(@"^msiexec(?:\.exe)?\s", RegexOptions.IgnoreCase)]
     private static partial Regex MsiExec();
 
@@ -27,33 +21,7 @@ public static partial class InstalledApps
     private static partial Regex Rooted();
 
     public static Uninstaller? FindUninstaller(string folder) =>
-        FindSteamGame(folder) ?? FindRegistered(folder);
-
-    private static Uninstaller? FindRegistered(string folder)
-    {
-        foreach (var hive in new[] { RegistryHive.LocalMachine, RegistryHive.CurrentUser })
-        foreach (var keyPath in UninstallKeys)
-        {
-            try
-            {
-                using var root = RegistryKey.OpenBaseKey(hive, RegistryView.Default);
-                using var key = root.OpenSubKey(keyPath);
-                foreach (var name in key?.GetSubKeyNames() ?? Array.Empty<string>())
-                {
-                    using var sub = key!.OpenSubKey(name);
-                    if (sub?.GetValue("InstallLocation") is not string location ||
-                        !string.Equals(PathRules.Normalize(location.Trim('"')), PathRules.Normalize(folder),
-                            StringComparison.OrdinalIgnoreCase)) continue;
-                    if (sub.GetValue("UninstallString") is not string command) continue;
-                    if (ParseCommand(command, File.Exists) is not var (program, arguments)) continue;
-                    return new Uninstaller(sub.GetValue("DisplayName") as string ?? Path.GetFileName(folder),
-                        program, arguments);
-                }
-            }
-            catch { /* hive or entry unreadable */ }
-        }
-        return null;
-    }
+        FindSteamGame(folder) ?? InstallCatalog.Current.Find(folder)?.Uninstaller;
 
     /// <summary>Matches …\steamapps\common\{game} to its appmanifest_*.acf.</summary>
     private static Uninstaller? FindSteamGame(string folder)

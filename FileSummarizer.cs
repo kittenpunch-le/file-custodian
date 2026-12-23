@@ -86,6 +86,11 @@ public static class FileSummarizer
             headline = BuildHeadline(item, ext, sizeText, details);
         }
 
+        if (item.Reasons.Count > 0)
+            details.Add(new DetailRow("Detected from", $"{item.KindLabel}: {string.Join(", ", item.Reasons)}"));
+        if (item.DeleteBlock is not null) details.Add(new DetailRow("Protected", $"Can't be deleted here: {item.DeleteBlock}."));
+        else if (item.Caution is not null) details.Add(new DetailRow("Before deleting", item.Caution));
+
         return new FileSummary { Headline = headline, Details = details };
     }
 

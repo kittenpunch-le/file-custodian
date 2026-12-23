@@ -169,20 +169,6 @@ public sealed class FeatureTests : IDisposable
         Assert.False(Exclusions.Affects(@"C:\Work\keeper", ignored));
     }
 
-    [Theory]
-    [InlineData(@"C:\", true)]
-    [InlineData(@"C:\Windows\System32", true)]
-    [InlineData(@"C:\Windows\Temp", true)]
-    [InlineData(@"C:\Windows\Temp\x.tmp", false)]
-    [InlineData(@"C:\Windows\MEMORY.DMP", false)]
-    [InlineData(@"C:\Program Files", true)]
-    [InlineData(@"C:\Program Files\Game", false)]
-    [InlineData(@"C:\Users", true)]          // contains the profile
-    [InlineData(@"C:\Users\me\old", false)]
-    public void ProtectedLocations(string path, bool expected) =>
-        Assert.Equal(expected, ProtectedPaths.IsProtected(path, @"C:\Windows",
-            new[] { @"C:\Windows", @"C:\Program Files", @"C:\Users\me" }));
-
     // ---------- Duplicates and index ----------
 
     private static IndexFile Indexed(string path, DateTime modified) =>

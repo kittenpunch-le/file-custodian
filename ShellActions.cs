@@ -38,8 +38,10 @@ public static class ShellActions
         }
 
         var answer = MessageBox.Show(owner,
-            $"Start the uninstaller for {app.AppName}?\n\n{app.Command} {app.Arguments}\n\n" +
-            "Uninstalling is done by the program itself and can't be undone from File Custodian.",
+            app.ViaLauncher
+                ? $"{app.AppName} is managed by its store app. Open that now to uninstall it from there?"
+                : $"Start the uninstaller for {app.AppName}?\n\n{app.Command} {app.Arguments}\n\n" +
+                  "Uninstalling is done by the program itself and can't be undone from File Custodian.",
             "Uninstall", MessageBoxButton.OKCancel, MessageBoxImage.Question, MessageBoxResult.Cancel);
         if (answer == MessageBoxResult.OK && !Start(app.Command, app.Arguments))
             MessageBox.Show(owner, "The uninstaller could not be started.", "Uninstall",

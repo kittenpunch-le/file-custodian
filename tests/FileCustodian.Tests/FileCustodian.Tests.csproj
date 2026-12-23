@@ -33,7 +33,13 @@
     <Compile Include="../../InstalledApps.cs" Link="App/InstalledApps.cs" />
     <Compile Include="../../KnownFolders.cs" Link="App/KnownFolders.cs" />
     <Compile Include="../../PathRules.cs" Link="App/PathRules.cs" />
-    <Compile Include="../../ProtectedPaths.cs" Link="App/ProtectedPaths.cs" />
+    <Compile Include="../../DeletionGuard.cs" Link="App/DeletionGuard.cs" />
+    <Compile Include="../../FolderClassifier.cs" Link="App/FolderClassifier.cs" />
+    <Compile Include="../../FolderContents.cs" Link="App/FolderContents.cs" />
+    <Compile Include="../../FolderKinds.cs" Link="App/FolderKinds.cs" />
+    <Compile Include="../../FolderRoles.cs" Link="App/FolderRoles.cs" />
+    <Compile Include="../../InstallCatalog.cs" Link="App/InstallCatalog.cs" />
+    <Compile Include="../../UnitPlanner.cs" Link="App/UnitPlanner.cs" />
     <Compile Include="../../RecycleBin.cs" Link="App/RecycleBin.cs" />
     <Compile Include="../../RecycleBinStore.cs" Link="App/RecycleBinStore.cs" />
     <Compile Include="../../SearchMatcher.cs" Link="App/SearchMatcher.cs" />
