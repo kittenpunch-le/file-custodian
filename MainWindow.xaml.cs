@@ -184,8 +184,7 @@ public partial class MainWindow
 
         if (_watchFolders.Count == 0)
         {
-            var downloads = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+            var downloads = KnownFolders.Downloads;
             if (Directory.Exists(downloads))
                 _watchFolders.Add(downloads);
         }

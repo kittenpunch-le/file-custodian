@@ -21,6 +21,12 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- The tests are their own project; keep them out of the app's glob. -->
+    <Compile Remove="tests/**" />
+    <None Remove="tests/**" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.1" />
     <PackageReference Include="WPF-UI" Version="4.3.0" />
     <!-- The SDK doesn't auto-embed .ico files; the window Icon="app.ico"

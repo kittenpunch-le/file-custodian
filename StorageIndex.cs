@@ -237,6 +237,7 @@ public sealed class StorageIndex
                 if (++hashed > DuplicateHashCap) break;
                 try
                 {
+                    if (CloudFiles.IsOnlineOnly(File.GetAttributes(file.Path))) continue; // hashing would download it
                     using var stream = File.OpenRead(file.Path);
                     var hash = Convert.ToBase64String(sha.ComputeHash(stream));
                     if (!byHash.TryGetValue(hash, out var list))

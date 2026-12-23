@@ -470,6 +470,12 @@ public static class SmartScanner
 
     private static SmartFolder MakeFolder(DirInfo dir)
     {
+        // Inside an application "bin" is the program itself; only a project can
+        // rebuild its output or reinstall its packages.
+        bool isProject = dir.Kind is FolderKind.GitRepo or FolderKind.JsProject or FolderKind.PythonProject
+            or FolderKind.VsProject or FolderKind.RustProject or FolderKind.UnrealProject or FolderKind.UnityProject;
+        bool isCleanup(DirInfo c) => c.IsCleanup && (isProject || c.Kind == FolderKind.Cache);
+
         var children = dir.Children
             .OrderByDescending(c => c.TotalBytes)
             .Take(MaxBreakdownChildren)
@@ -477,13 +483,13 @@ public static class SmartScanner
                 c.Name,
                 c.TotalBytes,
                 c.IsComponent ? GetLabel(c.Kind) : c.Name,
-                c.IsCleanup))
+                isCleanup(c)))
             .ToList();
 
         if (dir.DirectBytes > 0)
             children.Add(new SmartChild("(files)", dir.DirectBytes, "Direct files", false));
 
-        long cleanup = dir.Children.Where(c => c.IsCleanup).Sum(c => c.TotalBytes);
+        long cleanup = dir.Children.Where(isCleanup).Sum(c => c.TotalBytes);
 
         string? registered = dir.InterestingFiles
             .FirstOrDefault(f => f.StartsWith("__registered__:", StringComparison.Ordinal))

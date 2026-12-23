@@ -161,18 +161,6 @@ public static class CleanupAdvisor
         "appdata", "node_modules", ".git",
     };
 
-    // Folder names that mean "build output" (regenerable by rebuilding).
-    private static readonly HashSet<string> BuildArtifactNames = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "bin", "obj", "target", "__pycache__", ".pytest_cache", ".mypy_cache",
-    };
-
-    // Folder names that mean "package dependencies" (regenerable by reinstalling).
-    private static readonly HashSet<string> DependencyNames = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "node_modules", ".venv", "venv",
-    };
-
     private static readonly HashSet<string> MediaExts = new(StringComparer.OrdinalIgnoreCase)
     {
         ".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp", ".heic", ".tif", ".tiff",
@@ -240,11 +228,14 @@ public static class CleanupAdvisor
 
     private static IEnumerable<CleanupCandidate> TempFiles()
     {
+        var cutoff = DateTime.Now - CleanupRules.TempMinAge;
         foreach (var root in TempRoots())
         foreach (var child in SafeChildren(root))
         {
+            // Something may still be using it — a running installer unpacks here.
+            if (!CleanupRules.IsStale(child, cutoff)) continue;
             yield return CleanupCandidate.Make(child, CleanupCategory.TempFiles, CleanupRisk.Low,
-                "Temporary file or folder — programs create these during installs and updates, and abandon most of them.",
+                "Temporary file or folder, untouched for at least two days — programs create these during installs and updates, and abandon most of them.",
                 "Nothing known depends on it. Files currently in use will be skipped automatically.");
         }
     }
@@ -397,7 +388,7 @@ public static class CleanupAdvisor
                 {
                     if ((sub.Attributes & FileAttributes.ReparsePoint) != 0) continue;
 
-                    if (BuildArtifactNames.Contains(sub.Name))
+                    if (CleanupRules.IsBuildArtifact(sub))
                     {
                         output.Add(CleanupCandidate.Make(sub.FullName, CleanupCategory.BuildArtifacts,
                             CleanupRisk.LowModerate,
@@ -406,7 +397,7 @@ public static class CleanupAdvisor
                         continue; // never descend into build output
                     }
 
-                    if (DependencyNames.Contains(sub.Name))
+                    if (CleanupRules.IsDependencyFolder(sub))
                     {
                         output.Add(CleanupCandidate.Make(sub.FullName, CleanupCategory.Dependencies,
                             CleanupRisk.Moderate,
@@ -416,6 +407,10 @@ public static class CleanupAdvisor
                     }
 
                     if (WalkSkipNames.Contains(sub.Name)) continue;
+
+                    // Dot-folders (.vscode, .cargo, .nuget…) hold installed tools
+                    // and extensions; what looks like junk there is in use.
+                    if (sub.Name.StartsWith('.')) continue;
                 }
                 catch (OperationCanceledException) { throw; }
                 catch { continue; }
@@ -444,6 +439,7 @@ public static class CleanupAdvisor
         try
         {
             var fi = new FileInfo(file);
+            if (CloudFiles.IsOnlineOnly(fi.Attributes)) return null;
             if (fi.LastWriteTime > DateTime.Now.AddDays(-14)) return null; // recently downloaded — keep
 
             string ext = Path.GetExtension(file).ToLowerInvariant();
@@ -486,6 +482,7 @@ public static class CleanupAdvisor
         try
         {
             var fi = new FileInfo(file);
+            if (CloudFiles.IsOnlineOnly(fi.Attributes)) return null;
             if (fi.LastWriteTime > DateTime.Now.AddDays(-7)) return null;
 
             string ext = Path.GetExtension(file).ToLowerInvariant();
@@ -532,6 +529,7 @@ public static class CleanupAdvisor
                 try
                 {
                     var fi = new FileInfo(file);
+                    if (CloudFiles.IsOnlineOnly(fi.Attributes)) continue; // hashing would download it
                     if (fi.Length < 1024 || fi.Length > DuplicateMaxFileBytes) continue;
                     if (!MediaExts.Contains(Path.GetExtension(file))) continue;
                     if (!bySize.TryGetValue(fi.Length, out var list))
@@ -595,25 +593,15 @@ public static class CleanupAdvisor
 
     // ---------- Shared helpers ----------
 
-    private static IEnumerable<string> UserFolders()
+    private static List<string> UserFolders() => KnownFolders.Distinct(new[]
     {
-        var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        foreach (var name in new[] { "Downloads", "Desktop", "Documents", "Public" })
-        {
-            var path = Path.Combine(profile, name);
-            if (Directory.Exists(path)) yield return path;
-        }
-    }
+        KnownFolders.Downloads, KnownFolders.Desktop, KnownFolders.Documents,
+    });
 
-    private static IEnumerable<string> MediaFolders()
+    private static List<string> MediaFolders() => KnownFolders.Distinct(new[]
     {
-        var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        foreach (var name in new[] { "Pictures", "Videos", "Documents", "Music" })
-        {
-            var path = Path.Combine(profile, name);
-            if (Directory.Exists(path)) yield return path;
-        }
-    }
+        KnownFolders.Pictures, KnownFolders.Videos, KnownFolders.Documents, KnownFolders.Music,
+    });
 
     private static IEnumerable<string> SafeChildren(string root)
     {
